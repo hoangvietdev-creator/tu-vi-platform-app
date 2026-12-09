@@ -1,0 +1,9 @@
+# Changelog
+
+## Unreleased
+
+- Audited the initial checkout and recorded the first architecture and calendar-domain decisions.
+- Bootstrapped a Java 21 modular monolith, separate React builds, versioned calendar API and local Compose stack with PostgreSQL, Flyway, MongoDB and Nginx.
+- Implemented Gregorian and Vietnamese lunar conversion, leap-month handling, Can Chi and half-open hour intervals for the 2000–2049 civil policy.
+- Added exact calendar filtering with cursor pagination, the Vietnamese birth-calendar workspace, five persistent themes and a searchable star presentation catalog.
+- Added protected Testering system health and JVM metrics, Java and Playwright tests, OpenAPI-generated calendar types and a reproducibility workflow.

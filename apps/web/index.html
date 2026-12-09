@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#20443B" />
+    <title>TuVi Engine 5.0 — Tam Hợp Phái</title>
+    <script>
+      try {
+        const theme = localStorage.getItem('tuvi-theme')
+        if (['jade-gold','porcelain-blue','ink-wash','black-vermilion','antique-paper'].includes(theme)) {
+          document.documentElement.dataset.theme = theme
+        }
+      } catch {}
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </head>
+  <body><div id="root"></div></body>
+</html>

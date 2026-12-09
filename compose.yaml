@@ -1,0 +1,71 @@
+name: tuvi-engine
+services:
+  web:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+    ports:
+      - "${TUVI_BIND_IP:-127.0.0.1}:${TUVI_WEB_PORT:-3000}:8089"
+    depends_on:
+      backend:
+        condition: service_healthy
+  backend:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/backend.Dockerfile
+    init: true
+    environment:
+      SPRING_PROFILES_ACTIVE: "${TUVI_PROFILES:-storage}"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/tuvi
+      SPRING_DATASOURCE_USERNAME: tuvi
+      SPRING_DATASOURCE_PASSWORD: "${TUVI_POSTGRES_PASSWORD:?Set TUVI_POSTGRES_PASSWORD}"
+      SPRING_DATA_MONGODB_URI: "mongodb://tuvi_registry:${TUVI_MONGO_PASSWORD:?Set TUVI_MONGO_PASSWORD}@mongo:27017/tuvi?authSource=tuvi"
+      TUVI_TESTERING_DIRECTORY: /app/testering
+      TUVI_ENGINEERING_PASSWORD: "${TUVI_ENGINEERING_PASSWORD:-}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -Y off -q -O /dev/null http://127.0.0.1:8188/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+    mem_limit: 768m
+    cpus: 2
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tuvi
+      POSTGRES_USER: tuvi
+      POSTGRES_PASSWORD: "${TUVI_POSTGRES_PASSWORD:?Set TUVI_POSTGRES_PASSWORD}"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tuvi", "-d", "tuvi"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  mongo:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/mongo.Dockerfile
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 768m
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: tuvi_admin
+      MONGO_INITDB_ROOT_PASSWORD: "${TUVI_MONGO_ADMIN_PASSWORD:?Set TUVI_MONGO_ADMIN_PASSWORD}"
+      MONGO_INITDB_DATABASE: tuvi
+      TUVI_MONGO_PASSWORD: "${TUVI_MONGO_PASSWORD:?Set TUVI_MONGO_PASSWORD}"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", 'mongosh --quiet --host "$$HOSTNAME" --eval "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"']
+      interval: 5s
+      timeout: 4s
+      retries: 12
+volumes:
+  postgres-data:
+  mongo-data:

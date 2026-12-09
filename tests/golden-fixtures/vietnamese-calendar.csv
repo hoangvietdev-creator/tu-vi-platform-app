@@ -1,0 +1,10 @@
+solar,lunarYear,lunarMonth,lunarDay,leap,yearCanChi,monthCanChi,dayCanChi
+2000-01-01,1999,11,25,false,Kỷ Mão,Bính Tý,Mậu Ngọ
+2023-03-21,2023,2,30,false,Quý Mão,Ất Mão,Mậu Dần
+2023-03-22,2023,2,1,true,Quý Mão,Ất Mão,Kỷ Mão
+2023-04-20,2023,3,1,false,Quý Mão,Bính Thìn,Mậu Thân
+2024-02-09,2023,12,30,false,Quý Mão,Ất Sửu,Quý Mão
+2024-02-10,2024,1,1,false,Giáp Thìn,Bính Dần,Giáp Thìn
+2025-01-29,2025,1,1,false,Ất Tỵ,Mậu Dần,Mậu Tuất
+2025-07-25,2025,6,1,true,Ất Tỵ,Quý Mùi,Ất Mùi
+2049-12-31,2049,12,7,false,Kỷ Tỵ,Đinh Sửu,Canh Thìn

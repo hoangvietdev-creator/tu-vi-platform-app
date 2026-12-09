@@ -1,0 +1,20 @@
+{
+  "name": "tuvi-engine",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @tuvi/web dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test:e2e": "playwright test",
+    "calendar:generate": "pnpm --filter @tuvi/calendar-data generate",
+    "api:generate": "openapi-typescript docs/openapi.yaml -o apps/web/src/calendar-api.generated.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "openapi-typescript": "7.13.0"
+  }
+}
