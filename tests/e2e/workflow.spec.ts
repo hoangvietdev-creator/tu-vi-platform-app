@@ -9,7 +9,6 @@ test('submits the chart form to the calendar backend and shows the valid birth w
   await page.getByLabel('Năm xem').fill('2026')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('2023-03-22')
   await page.getByLabel('Giờ sinh', { exact: true }).fill('23:30')
-  await page.getByLabel('Giới tính').selectOption('male')
   const request = page.waitForRequest('**/api/v1/calendar/lookup')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   expect((await request).postDataJSON()).toEqual({ date: '2023-03-22', time: '23:30' })

@@ -1,18 +1,21 @@
 # Demo-to-implementation matrix
 
-| Demo component | Reference | Implementation | API and source | Interaction | Verification | Remaining differences |
-| --- | --- | --- | --- | --- | --- | --- |
-| Jade brand, desktop sidebar | First screenshot and §§4–5 | `App`, `Compass`, responsive sidebar CSS | Approved text and color tokens | Default Lập lá số, supported routes and theme control | Playwright asserts desktop sidebar width, brand background and absence of Testering links | Original SVG and source CSS unavailable. Items without a working feature are disabled. |
-| Compact brand and selector | Second screenshot and §6 | Compact brand row and native theme select | Theme tokens and local preference | Instant theme switch, persistent choice, collapsible navigation | Playwright checks compact layout, all five palettes and form state retention without calendar requests | Mobile navigation and birth form remain available above the chart. |
-| Birth form | First screenshot and §7 | `LookupScreen`, supplementary birth options | `POST /api/v1/calendar/lookup` and `/solar` | Gregorian and lunar inputs, leap month, optional birth time. Name and reference year stay client-side. | Playwright submits both calendar modes and checks real results and request fields. | Gender is a form field reserved for natal calculation. Saving, comparison, chart exports and natal rules are pending. |
-| Twelve-palace frame | Both screenshots and §§8–15 | `Chart`, fixed branch positions, five element backgrounds, signs and zodiac icons | Built-in fixed branch presentation. Center populated by calendar API. | Highlights the computed birth-hour branch. | Playwright checks all twelve grid positions, background colors and calculated hour. | Palace names, star placements, dignity, Trường Sinh, Tuần/Triệt and scoring require verified rules. The supplied illustrative records are not loaded into the application. |
-| Reverse search | §§16–18, screenshot unavailable | `CalendarSearchScreen` | `POST /api/v1/calendar/search`, exhaustive calendar solver | Calendar predicates, exact date results and pagination | Playwright exercises regular/leap-month matches and full page navigation | Star predicates, saved searches and chart reverse search remain pending. |
-| Star catalog and references | §5 and §12, screenshots unavailable | `StarCatalog`, source page | Presentation metadata and documented sources | Accent-insensitive search | Playwright exercises the star catalog search. | Catalog entries do not imply verified placement rules. |
-| Testering | §§33–41, screenshot unavailable | Independent health app | Protected `/api/testering` and Micrometer/Actuator diagnostics | Real health metrics, authentication and deep links | End-to-end access checks retained. | Execution graphs, schedules and profiling controls are pending. |
-| Other calculation and management pages | §§19–24 and §43, screenshots unavailable | Roadmap | Verified engines and persistence required | Pending | Unrun | Missing source views, engine evidence and corresponding services. |
+| Demo component | Reference | Live implementation | Remaining scope |
+| --- | --- | --- | --- |
+| Brand, navigation and themes | Desktop and compact screenshots | Responsive shell with twelve Earthly Branch positions and five persisted palettes | Source SVG and reference assets for other screens unavailable |
+| Lập lá số | Both screenshots | Real Gregorian/lunar forms, Mệnh/Thân, twelve palaces, Nạp Âm, Cục, 14 main stars, implemented auxiliary stars, day/time data, Tuần/Triệt, Trường Sinh and decade ranges | Verified leap-month placement and additional traditional rules |
+| Truy xuất ngược | Demo master §§16–18 | Exact calendar and chart searches, position and star/dignity constraints, AND/OR/NOT, Cân Xương mode and combined filtering, stable page cursors and real birth-hour windows | Matching editor lives in the filter form rather than the reference source chart. Durable jobs, planner and complete-result bulk export are pending. |
+| Kho lá số and So sánh | Demo master §20 | Browser snapshots, rename, copy, delete, reopen, compare, preserve rule version | Shared authenticated PostgreSQL library |
+| Lịch sử truy xuất | Navigation | Save and replay calendar, chart and weight searches | Authenticated remote history |
+| Bát Tự and Cân Xương | Demo master §§21–22 | Four Pillars, hidden stems and Ten Gods. Exact four-part weights and reverse lookup. | Bát Tự luck cycles and validated leap-month weight variant |
+| Sao lưu & vận hạn | Demo master §§23–24 | Annual and regular monthly layers, age, Đại hạn and Tiểu hạn, toggles for original and transit stars | Extended layers and verified annual prediction or scoring model |
+| Đánh giá lá số | Master Spec §54 | Configurable signed contributions and normalized score | Canonical traditional weights and six-aspect score |
+| Ứng viên | Demo master §19 | Voluntary browser profiles, mandatory and excluded predicates, same-version similarity ranking, opt-in and revocation, shortlist | Shared identity, remote candidate discovery and audit |
+| In, xuất and cài đặt | Demo master §43 | Print / PDF through the browser, SVG and PNG chart rendering, CSV/XLSX rows and JSON saved snapshot, persistent theme | Streaming full search result exports and production preferences |
+| Testering | Demo master §§33–41 | Independent protected Actuator health and JVM metrics | Server-run verification scheduler, graphs, traces and profiling workflows |
 
-The layout tests assert geometry and theme colors and capture screenshots at both reference widths. They do not perform an image-to-image approval check against the supplied screenshots. No performance benchmark was run for this frontend increment.
+See the [source registry](RULE_SOURCE_REGISTRY.md) and [natal profile](TUVI_CALCULATION_SPEC.md). The desktop and compact geometry are checked in Playwright. The illustrated reference rows are not used as expected chart outputs.
 
-## Execution record
+## Verification
 
-The production Vite builds passed for Web and Testering. Java ran 19 tests and Playwright ran 9 tests against the local Compose stack, with zero failures or skips. The rendered page was also inspected at the two reference viewport widths with a real calendar result.
+The local Compose run executes Java `verify` and Playwright against Nginx. Current coverage includes the 1998 demo input, lunar leap-month conversion, chart and weight queries, saved query replay, scoring contributions, consent withdrawal, natal and transit display, and chart file signatures. The source fixtures cover 42 independent natal comparisons, 21,915 civil calendar dates and 732 solar-term observations. See the [baseline benchmark](BENCHMARK_REPORT.md) for the bounded full-domain search observation.

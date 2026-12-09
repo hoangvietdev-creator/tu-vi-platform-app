@@ -35,11 +35,40 @@ class HttpContractTest {
     void returnsProblemForInvalidDates() throws Exception {
         http.perform(post("/api/v1/calendar/lookup").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                            {"date":"1999-01-01"}
+                            {"date":"1989-01-01"}
                             """))
                 .andExpect(status().isBadRequest()).andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
         http.perform(post("/api/v1/calendar/lookup").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void returnsCalculatedNatalChartAndExplicitLeapMonthState() throws Exception {
+        http.perform(post("/api/v1/charts/natal").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"date":"1998-06-15","time":"12:30","gender":"MALE"}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.chart.palaces.length()").value(12))
+                .andExpect(jsonPath("$.chart.lifeBranch").value(0))
+                .andExpect(jsonPath("$.chart.napAm").value("Thành Đầu Thổ"));
+        http.perform(post("/api/v1/charts/natal").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"lunarDate":{"year":2023,"month":2,"day":1,"leap":true},"time":"12:30","gender":"MALE"}
+                            """))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.day.lunarDate.leap").value(true))
+                .andExpect(jsonPath("$.chart").isEmpty());
+    }
+
+    @Test
+    void rejectsUnknownSearchStarsWithStructuredError() throws Exception {
+        http.perform(post("/api/v1/charts/search").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                            {"from":"2025-01-01","through":"2025-02-01","mode":"ALL",
+                             "conditions":[{"branch":0,"kind":"STAR","value":"unknown"}]}
+                            """))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").exists());
     }
 
     @Test

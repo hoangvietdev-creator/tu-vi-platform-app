@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
-  title: TuVi Engine Calendar API
-  version: 1.0.0
+  title: TuVi Engine 5.0 API
+  version: 1.1.0
 servers:
   - url: /
 paths:
@@ -73,7 +73,130 @@ paths:
               schema: { $ref: '#/components/schemas/SearchResult' }
         '400':
           $ref: '#/components/responses/InvalidInput'
+  /api/v1/charts/rules:
+    get:
+      operationId: natalRules
+      responses:
+        '200':
+          description: Versioned natal rule capability catalog
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NatalRules' }
+  /api/v1/charts/natal:
+    post:
+      operationId: natalChart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChartBirth' }
+      responses:
+        '200':
+          description: Natal chart and civil calendar data. Chart is null for unsupported leap months.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NatalResult' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /api/v1/charts/search:
+    post:
+      operationId: searchNatalCharts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NatalSearch' }
+      responses:
+        '200':
+          description: Exhaustive paginated matches within regular lunar months
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NatalPage' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '429':
+          description: Both bounded search slots are busy
+  /api/v1/charts/score:
+    post:
+      operationId: scoreNatalChart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth, criteria]
+              properties:
+                birth: { $ref: '#/components/schemas/ChartBirth' }
+                criteria: { type: array, minItems: 1, maxItems: 24, items: { $ref: '#/components/schemas/WeightedCondition' } }
+      responses:
+        '200':
+          description: User-defined custom score and contributions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NatalScore' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /api/v1/charts/fortune:
+    post:
+      operationId: calculateFortuneLayers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [birth, year, month]
+              properties:
+                birth: { $ref: '#/components/schemas/ChartBirth' }
+                year: { type: integer, minimum: 1989, maximum: 2049 }
+                month: { type: integer, minimum: 1, maximum: 12 }
+      responses:
+        '200':
+          description: Natal chart with independent transit layers
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FortuneView' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /api/v1/bazi:
+    post:
+      operationId: calculateBazi
+      requestBody:
+        $ref: '#/components/requestBodies/GregorianDateTime'
+      responses:
+        '200':
+          description: Four Pillars, hidden stems and Ten Gods
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BaziResult' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /api/v1/bone-weight:
+    post:
+      operationId: calculateBoneWeight
+      requestBody:
+        $ref: '#/components/requestBodies/GregorianDateTime'
+      responses:
+        '200':
+          description: Four weights and total in integer chỉ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BoneResult' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
 components:
+  requestBodies:
+    GregorianDateTime:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [date, time]
+            properties:
+              date: { type: string, format: date }
+              time: { type: string, examples: ['08:30'] }
   responses:
     Lookup:
       description: Date and Can Chi calculated under the selected policy
@@ -172,3 +295,244 @@ components:
                     items: { $ref: '#/components/schemas/BirthInterval' }
             nextAfter: { type: [string, 'null'], format: date }
             complete: { type: boolean }
+    NatalRules:
+      type: object
+      required: [version, sources, palaces, stars, lifeStages, searchScope]
+      properties:
+        version: { type: string }
+        sources: { type: array, items: { type: string } }
+        palaces: { type: array, items: { type: string } }
+        stars: { type: array, items: { type: string } }
+        lifeStages: { type: array, items: { type: string } }
+        searchScope: { type: string }
+    Gender:
+      type: string
+      enum: [MALE, FEMALE]
+    ChartBirth:
+      type: object
+      required: [time, gender]
+      oneOf:
+        - required: [date]
+        - required: [lunarDate]
+      properties:
+        date: { type: string, format: date }
+        lunarDate: { $ref: '#/components/schemas/LunarDate' }
+        time: { type: string, examples: ['12:30'] }
+        gender: { $ref: '#/components/schemas/Gender' }
+    NatalResult:
+      type: object
+      required: [ruleVersion, policyVersion, day, interval, chart]
+      properties:
+        ruleVersion: { type: string }
+        policyVersion: { type: string }
+        day: { $ref: '#/components/schemas/CalendarDay' }
+        interval: { $ref: '#/components/schemas/BirthInterval' }
+        chart:
+          oneOf:
+            - $ref: '#/components/schemas/NatalChart'
+            - type: 'null'
+    NatalChart:
+      type: object
+      required: [gender, lifeBranch, bodyBranch, bureau, bureauName, napAm, tuan, triet, palaces]
+      properties:
+        gender: { $ref: '#/components/schemas/Gender' }
+        lifeBranch: { type: integer, minimum: 0, maximum: 11 }
+        bodyBranch: { type: integer, minimum: 0, maximum: 11 }
+        bureau: { type: integer, minimum: 2, maximum: 6 }
+        bureauName: { type: string }
+        napAm: { type: string }
+        tuan: { $ref: '#/components/schemas/Boundary' }
+        triet: { $ref: '#/components/schemas/Boundary' }
+        palaces: { type: array, minItems: 12, maxItems: 12, items: { $ref: '#/components/schemas/Palace' } }
+    Boundary:
+      type: object
+      required: [firstBranch, secondBranch]
+      properties:
+        firstBranch: { type: integer, minimum: 0, maximum: 11 }
+        secondBranch: { type: integer, minimum: 0, maximum: 11 }
+    Palace:
+      type: object
+      required: [branch, palaceIndex, body, lifeStage, decadeStart, stars]
+      properties:
+        branch: { type: integer, minimum: 0, maximum: 11 }
+        palaceIndex: { type: integer, minimum: 0, maximum: 11 }
+        body: { type: boolean }
+        lifeStage: { type: string }
+        decadeStart: { type: integer }
+        stars: { type: array, items: { $ref: '#/components/schemas/NatalStar' } }
+    NatalStar:
+      type: object
+      required: [name, group, dignity, polarity, transforms]
+      properties:
+        name: { type: string }
+        group: { type: string }
+        dignity: { enum: [M, V, Đ, B, H, null] }
+        polarity: { enum: [-1, 1, null] }
+        transforms: { type: [string, 'null'] }
+    ChartCondition:
+      type: object
+      required: [kind]
+      description: Exactly one non-null branch or palace index is required.
+      properties:
+        branch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
+        palaceIndex: { type: [integer, 'null'], minimum: 0, maximum: 11 }
+        kind: { enum: [STAR, EMPTY_MAJOR, TUAN, TRIET, LIFE_STAGE, BODY] }
+        value: { type: [string, 'null'] }
+        dignity: { enum: [M, V, Đ, B, H, null] }
+        negate: { type: boolean }
+    WeightedCondition:
+      type: object
+      required: [condition, weight]
+      properties:
+        condition: { $ref: '#/components/schemas/ChartCondition' }
+        weight: { type: integer, minimum: -100, maximum: 100, not: { const: 0 } }
+    NatalSearch:
+      type: object
+      required: [from, through, mode, conditions]
+      properties:
+        from: { type: string, format: date }
+        through: { type: string, format: date }
+        hourBranch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
+        gender: { enum: [MALE, FEMALE, null] }
+        mode: { enum: [ALL, ANY] }
+        conditions: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/ChartCondition' } }
+        weight:
+          description: Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present.
+          type: [object, 'null']
+          properties:
+            min: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+            max: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+            accepted: { type: array, maxItems: 99, items: { type: integer, minimum: 1, maximum: 99 } }
+        after:
+          oneOf:
+            - $ref: '#/components/schemas/NatalCursor'
+            - type: 'null'
+        limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    NatalCursor:
+      type: object
+      required: [date, hourBranch, gender]
+      properties:
+        date: { type: string, format: date }
+        hourBranch: { type: integer, minimum: 0, maximum: 11 }
+        gender: { $ref: '#/components/schemas/Gender' }
+    NatalPage:
+      type: object
+      required: [ruleVersion, policyVersion, domain, matches, nextAfter, excludedLeapDays]
+      properties:
+        ruleVersion: { type: string }
+        policyVersion: { type: string }
+        domain: { const: REGULAR_LUNAR_MONTHS }
+        matches:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [cursor, lunarDate, intervals, menh, than, weight]
+            properties:
+              cursor: { $ref: '#/components/schemas/NatalCursor' }
+              lunarDate: { $ref: '#/components/schemas/LunarDate' }
+              intervals: { type: array, items: { $ref: '#/components/schemas/BirthInterval' } }
+              menh: { type: integer }
+              than: { type: integer }
+              weight: { type: [integer, 'null'] }
+        nextAfter:
+          oneOf:
+            - $ref: '#/components/schemas/NatalCursor'
+            - type: 'null'
+        excludedLeapDays: { type: integer }
+    NatalScore:
+      type: object
+      required: [modelVersion, value, raw, minimum, maximum, contributions]
+      properties:
+        modelVersion: { type: string }
+        value: { type: number, minimum: 1, maximum: 10 }
+        raw: { type: integer }
+        minimum: { type: integer }
+        maximum: { type: integer }
+        contributions:
+          type: array
+          items:
+            allOf:
+              - $ref: '#/components/schemas/WeightedCondition'
+              - type: object
+                required: [matched, contribution]
+                properties:
+                  matched: { type: boolean }
+                  contribution: { type: integer }
+    FortuneView:
+      type: object
+      required: [natal, fortune]
+      properties:
+        natal: { $ref: '#/components/schemas/NatalResult' }
+        fortune:
+          type: object
+          required: [ruleVersion, natalRuleVersion, year, canChi, nominalAge, annualBranch, minorBranch, decade, month, monthBranch, annualStars, monthlyStars]
+          properties:
+            ruleVersion: { type: string }
+            natalRuleVersion: { type: string }
+            year: { type: integer }
+            canChi: { type: string }
+            nominalAge: { type: integer }
+            annualBranch: { type: integer }
+            minorBranch: { type: integer }
+            decade:
+              type: [object, 'null']
+              required: [branch, palaceIndex, fromAge, throughAge]
+              properties:
+                branch: { type: integer }
+                palaceIndex: { type: integer }
+                fromAge: { type: integer }
+                throughAge: { type: integer }
+            month: { type: integer }
+            monthBranch: { type: integer }
+            annualStars: { type: array, items: { $ref: '#/components/schemas/Transit' } }
+            monthlyStars: { type: array, items: { $ref: '#/components/schemas/Transit' } }
+    Transit:
+      type: object
+      required: [name, branch, group]
+      properties:
+        name: { type: string }
+        branch: { type: integer }
+        group: { type: string }
+    BaziResult:
+      type: object
+      required: [ruleVersion, policyVersion, solarTerm, termStart, pillars]
+      properties:
+        ruleVersion: { type: string }
+        policyVersion: { type: string }
+        solarTerm: { type: string }
+        termStart: { type: string, format: date-time }
+        pillars:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            required: [name, stem, branch, stemElement, branchElement, yang, tenGod, hidden]
+            properties:
+              name: { type: string }
+              stem: { type: string }
+              branch: { type: string }
+              stemElement: { type: string }
+              branchElement: { type: string }
+              yang: { type: boolean }
+              tenGod: { type: string }
+              hidden:
+                type: array
+                items:
+                  type: object
+                  required: [stem, element, tenGod]
+                  properties:
+                    stem: { type: string }
+                    element: { type: string }
+                    tenGod: { type: string }
+    BoneResult:
+      type: object
+      required: [ruleVersion, year, month, day, hour, totalChi]
+      properties:
+        ruleVersion: { type: string }
+        year: { type: integer }
+        month: { type: integer }
+        day: { type: integer }
+        hour: { type: integer }
+        totalChi: { type: integer }

@@ -8,3 +8,5 @@
 - Added exact calendar filtering with cursor pagination, the Vietnamese birth-calendar workspace, five persistent themes and a searchable star presentation catalog.
 - Added protected Testering system health and JVM metrics, Java and Playwright tests, OpenAPI-generated calendar types and a reproducibility workflow.
 - Aligned the default birth workspace and responsive navigation with the supplied desktop and compact demo references. Added branch-grid, theme and real calendar form checks.
+- Extended the verified Vietnamese civil calendar to 1990 and added the versioned natal reference chart, chart and weight reverse search, Four Pillars, Cân Xương and transit layers.
+- Added user-defined chart scoring, local chart library, comparison, candidate opt-in and chart exports.

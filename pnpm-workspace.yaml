@@ -5,3 +5,4 @@ packages:
 minimumReleaseAgeExclude:
   - '@tanstack/query-core@5.108.7'
   - '@tanstack/react-query@5.108.7'
+  - write-excel-file@4.1.10

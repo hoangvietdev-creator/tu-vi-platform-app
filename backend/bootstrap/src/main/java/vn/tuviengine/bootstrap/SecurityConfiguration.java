@@ -23,11 +23,12 @@ class SecurityConfiguration {
         return http.authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/testering", "/api/testering/**", "/api/v1/internal/diagnostics/**")
                         .hasAuthority("OBSERVABILITY_VIEWER")
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/calendar/policy").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/calendar/policy", "/api/v1/charts/rules").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/calendar/lookup", "/api/v1/calendar/solar",
-                                "/api/v1/calendar/search").permitAll()
+                                "/api/v1/calendar/search", "/api/v1/charts/natal", "/api/v1/charts/search",
+                                "/api/v1/charts/score", "/api/v1/charts/fortune", "/api/v1/bazi", "/api/v1/bone-weight").permitAll()
                         .anyRequest().denyAll())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/calendar/**"))
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/calendar/**", "/api/v1/charts/**", "/api/v1/bazi", "/api/v1/bone-weight"))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(Customizer.withDefaults())
                 .build();

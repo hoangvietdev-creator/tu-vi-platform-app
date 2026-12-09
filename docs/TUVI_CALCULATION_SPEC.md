@@ -1,0 +1,9 @@
+# Natal chart reference profile
+
+`vi-natal-reference@1.0.0` is an explicit Vietnamese software reference profile for regular lunar months. It derives Mệnh and Thân from lunar month and birth-hour branch, assigns the twelve named palaces, computes Ngũ Hành Cục and Nạp Âm, and places the Tử Vi and Thiên Phủ groups, Lục Cát, Lục Sát, Tứ Hóa, Thái Tuế, Lộc Tồn, Trường Sinh and the implemented auxiliary stars. Tuần and Triệt are distinct pairs of adjacent branches. Đại hạn starts at the bureau number and runs in ten-year steps in the profile's direction.
+
+The placement reference is lasotuvi 0.1.2. Iztro 2.6.5 independently agrees on Mệnh, Thân, Cục and all 14 main star positions in 42 checked inputs. The fixture also compares individual supported star positions, dignity and both void pairs with lasotuvi, and the twelve Trường Sinh placements with iztro. The repositories use different dignities, Tứ Hóa variants and auxiliary rules. This profile selects the lasotuvi dignity and transformation tables, with iztro's ordered Trường Sinh cycle. Thiên Phủ has no dignity value in the selected table. Star fields without a documented rule remain null. This is not a claim that a particular historical Tam Hợp Phái edition or every variant has been reproduced.
+
+The calendar supports dates from 1990-01-01 through 2049-12-31. Natal input requires the civil birth time and calculation gender. A calculation in a leap month returns calendar and hour data with a null natal chart. Different leap-month conventions, complete auxiliary coverage, additional derived attributes such as Chủ Mệnh and Chủ Thân, and book-specific scoring are pending evidence.
+
+The Java calculation module is stateless. The Spring API does not receive the person's name. Saved browser snapshots include the calendar and natal rule versions and remain unchanged across releases.

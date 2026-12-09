@@ -2,9 +2,12 @@
   "name": "@tuvi/calendar-data",
   "private": true,
   "type": "module",
-  "scripts": { "generate": "node generate.mjs" },
+  "scripts": {
+    "generate": "node generate.mjs && node bazi.mjs"
+  },
   "devDependencies": {
+    "@nghiavuive/lunar_date_vi": "2.0.1",
     "astronomy-engine": "2.1.19",
-    "@nghiavuive/lunar_date_vi": "2.0.1"
+    "lunar-javascript": "1.7.7"
   }
 }

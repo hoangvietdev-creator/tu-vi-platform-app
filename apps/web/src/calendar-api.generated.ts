@@ -68,6 +68,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["natalRules"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/natal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["natalChart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["searchNatalCharts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scoreNatalChart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/fortune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateFortuneLayers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bazi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateBazi"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bone-weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateBoneWeight"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -131,6 +243,188 @@ export interface components {
                 complete: boolean;
             };
         };
+        NatalRules: {
+            version: string;
+            sources: string[];
+            palaces: string[];
+            stars: string[];
+            lifeStages: string[];
+            searchScope: string;
+        };
+        /** @enum {string} */
+        Gender: "MALE" | "FEMALE";
+        ChartBirth: {
+            /** Format: date */
+            date?: string;
+            lunarDate?: components["schemas"]["LunarDate"];
+            /** @example 12:30 */
+            time: string;
+            gender: components["schemas"]["Gender"];
+        } & (unknown | unknown);
+        NatalResult: {
+            ruleVersion: string;
+            policyVersion: string;
+            day: components["schemas"]["CalendarDay"];
+            interval: components["schemas"]["BirthInterval"];
+            chart: components["schemas"]["NatalChart"] | null;
+        };
+        NatalChart: {
+            gender: components["schemas"]["Gender"];
+            lifeBranch: number;
+            bodyBranch: number;
+            bureau: number;
+            bureauName: string;
+            napAm: string;
+            tuan: components["schemas"]["Boundary"];
+            triet: components["schemas"]["Boundary"];
+            palaces: components["schemas"]["Palace"][];
+        };
+        Boundary: {
+            firstBranch: number;
+            secondBranch: number;
+        };
+        Palace: {
+            branch: number;
+            palaceIndex: number;
+            body: boolean;
+            lifeStage: string;
+            decadeStart: number;
+            stars: components["schemas"]["NatalStar"][];
+        };
+        NatalStar: {
+            name: string;
+            group: string;
+            /** @enum {unknown} */
+            dignity: "M" | "V" | "Đ" | "B" | "H" | null;
+            /** @enum {unknown} */
+            polarity: -1 | 1 | null;
+            transforms: string | null;
+        };
+        /** @description Exactly one non-null branch or palace index is required. */
+        ChartCondition: {
+            branch?: number | null;
+            palaceIndex?: number | null;
+            /** @enum {unknown} */
+            kind: "STAR" | "EMPTY_MAJOR" | "TUAN" | "TRIET" | "LIFE_STAGE" | "BODY";
+            value?: string | null;
+            /** @enum {unknown} */
+            dignity?: "M" | "V" | "Đ" | "B" | "H" | null;
+            negate?: boolean;
+        };
+        WeightedCondition: {
+            condition: components["schemas"]["ChartCondition"];
+            weight: number;
+        };
+        NatalSearch: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            through: string;
+            hourBranch?: number | null;
+            /** @enum {unknown} */
+            gender?: "MALE" | "FEMALE" | null;
+            /** @enum {unknown} */
+            mode: "ALL" | "ANY";
+            conditions: components["schemas"]["ChartCondition"][];
+            /** @description Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present. */
+            weight?: {
+                min?: number | null;
+                max?: number | null;
+                accepted?: number[];
+            } | null;
+            after?: components["schemas"]["NatalCursor"] | null;
+            /** @default 25 */
+            limit: number;
+        };
+        NatalCursor: {
+            /** Format: date */
+            date: string;
+            hourBranch: number;
+            gender: components["schemas"]["Gender"];
+        };
+        NatalPage: {
+            ruleVersion: string;
+            policyVersion: string;
+            /** @constant */
+            domain: "REGULAR_LUNAR_MONTHS";
+            matches: {
+                cursor: components["schemas"]["NatalCursor"];
+                lunarDate: components["schemas"]["LunarDate"];
+                intervals: components["schemas"]["BirthInterval"][];
+                menh: number;
+                than: number;
+                weight: number | null;
+            }[];
+            nextAfter: components["schemas"]["NatalCursor"] | null;
+            excludedLeapDays: number;
+        };
+        NatalScore: {
+            modelVersion: string;
+            value: number;
+            raw: number;
+            minimum: number;
+            maximum: number;
+            contributions: (components["schemas"]["WeightedCondition"] & {
+                matched: boolean;
+                contribution: number;
+            })[];
+        };
+        FortuneView: {
+            natal: components["schemas"]["NatalResult"];
+            fortune: {
+                ruleVersion: string;
+                natalRuleVersion: string;
+                year: number;
+                canChi: string;
+                nominalAge: number;
+                annualBranch: number;
+                minorBranch: number;
+                decade: {
+                    branch: number;
+                    palaceIndex: number;
+                    fromAge: number;
+                    throughAge: number;
+                } | null;
+                month: number;
+                monthBranch: number;
+                annualStars: components["schemas"]["Transit"][];
+                monthlyStars: components["schemas"]["Transit"][];
+            };
+        };
+        Transit: {
+            name: string;
+            branch: number;
+            group: string;
+        };
+        BaziResult: {
+            ruleVersion: string;
+            policyVersion: string;
+            solarTerm: string;
+            /** Format: date-time */
+            termStart: string;
+            pillars: {
+                name: string;
+                stem: string;
+                branch: string;
+                stemElement: string;
+                branchElement: string;
+                yang: boolean;
+                tenGod: string;
+                hidden: {
+                    stem: string;
+                    element: string;
+                    tenGod: string;
+                }[];
+            }[];
+        };
+        BoneResult: {
+            ruleVersion: string;
+            year: number;
+            month: number;
+            day: number;
+            hour: number;
+            totalChi: number;
+        };
     };
     responses: {
         /** @description Date and Can Chi calculated under the selected policy */
@@ -159,7 +453,18 @@ export interface components {
         };
     };
     parameters: never;
-    requestBodies: never;
+    requestBodies: {
+        GregorianDateTime: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    /** @example 08:30 */
+                    time: string;
+                };
+            };
+        };
+    };
     headers: never;
     pathItems: never;
 }
@@ -256,6 +561,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResult"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    natalRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versioned natal rule capability catalog */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NatalRules"];
+                };
+            };
+        };
+    };
+    natalChart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChartBirth"];
+            };
+        };
+        responses: {
+            /** @description Natal chart and civil calendar data. Chart is null for unsupported leap months. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NatalResult"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    searchNatalCharts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NatalSearch"];
+            };
+        };
+        responses: {
+            /** @description Exhaustive paginated matches within regular lunar months */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NatalPage"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            /** @description Both bounded search slots are busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scoreNatalChart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    birth: components["schemas"]["ChartBirth"];
+                    criteria: components["schemas"]["WeightedCondition"][];
+                };
+            };
+        };
+        responses: {
+            /** @description User-defined custom score and contributions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NatalScore"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    calculateFortuneLayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    birth: components["schemas"]["ChartBirth"];
+                    year: number;
+                    month: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Natal chart with independent transit layers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FortuneView"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    calculateBazi: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["GregorianDateTime"];
+        responses: {
+            /** @description Four Pillars, hidden stems and Ten Gods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BaziResult"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    calculateBoneWeight: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["GregorianDateTime"];
+        responses: {
+            /** @description Four weights and total in integer chỉ */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoneResult"];
                 };
             };
             400: components["responses"]["InvalidInput"];

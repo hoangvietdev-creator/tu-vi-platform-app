@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.Objects;
 
 public final class VietnameseCalendar {
-    public static final String POLICY = "vn-civil-utc7-midnight@1.0.0";
-    public static final LocalDate FIRST_DATE = LocalDate.of(2000, 1, 1);
+    public static final String POLICY = "vn-civil-utc7-midnight@1.1.0";
+    public static final LocalDate FIRST_DATE = LocalDate.of(1990, 1, 1);
     public static final LocalDate LAST_DATE = LocalDate.of(2049, 12, 31);
     public static final ZoneOffset UTC_PLUS_SEVEN = ZoneOffset.ofHours(7);
     public static final List<String> STEMS = List.of("Giáp", "Ất", "Bính", "Đinh", "Mậu", "Kỷ",
@@ -99,7 +99,7 @@ public final class VietnameseCalendar {
 
     public static void requireSupported(LocalDate date) {
         if (date.isBefore(FIRST_DATE) || date.isAfter(LAST_DATE)) {
-            throw new IllegalArgumentException("Chỉ hỗ trợ ngày dương lịch từ 01/01/2000 đến 31/12/2049.");
+            throw new IllegalArgumentException("Chỉ hỗ trợ ngày dương lịch từ 01/01/1990 đến 31/12/2049.");
         }
     }
 

@@ -8,7 +8,7 @@ export type SearchInput = Schemas['SearchInput']
 export type SearchPage = Schemas['SearchResult']
 
 export const branches = ['Tý', 'Sửu', 'Dần', 'Mão', 'Thìn', 'Tỵ', 'Ngọ', 'Mùi', 'Thân', 'Dậu', 'Tuất', 'Hợi']
-export const firstDate = '2000-01-01'
+export const firstDate = '1990-01-01'
 export const lastDate = '2049-12-31'
 
 export async function calendarRequest<T>(operation: string, data: object, signal?: AbortSignal): Promise<T> {

@@ -10,7 +10,7 @@ const utc = (year, month, day) => new Date(Date.UTC(year, month - 1, day))
 const iso = (day) => new Date(day * DAY).toISOString().slice(0, 10)
 
 const phases = []
-let start = utc(1998, 10, 1)
+let start = utc(1988, 10, 1)
 while (start < utc(2051, 3, 1)) {
   const phase = SearchMoonPhase(0, start, 40)
   if (!phase) throw new Error('New Moon search returned no event')
@@ -18,7 +18,7 @@ while (start < utc(2051, 3, 1)) {
   start = new Date(phase.date.getTime() + DAY)
 }
 
-const terms = Array.from({ length: 53 }, (_, i) => 1998 + i).flatMap((year) =>
+const terms = Array.from({ length: 63 }, (_, i) => 1988 + i).flatMap((year) =>
   Array.from({ length: 12 }, (_, i) => {
     const longitude = (300 + i * 30) % 360
     const term = SearchSunLongitude(longitude, utc(year, i + 1, 12), 19)
@@ -50,7 +50,7 @@ for (let i = 0; i + 1 < anchors.length; i++) {
   }
 }
 
-const min = utc(2000, 1, 1).getTime() / DAY
+const min = utc(1990, 1, 1).getTime() / DAY
 const max = utc(2049, 12, 31).getTime() / DAY
 const included = rows.filter((row) => row.start <= max && row.end > min)
 const differences = []

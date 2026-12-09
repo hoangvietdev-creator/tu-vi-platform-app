@@ -1,6 +1,6 @@
 # TuVi Engine 5.0 — Tam Hợp Phái
 
-The first runnable milestone supports Vietnamese Gregorian/lunar conversion, Can Chi, local birth-hour intervals, and exact calendar-condition search. The default Lập lá số workspace follows the supplied demo layout and uses the real calendar backend. It includes five global themes, a searchable presentation catalog and a separate protected Testering health view. Supported civil dates are 2000-01-01 through 2049-12-31 at fixed UTC+07:00.
+TuVi Engine 5.0 calculates Vietnamese calendar and Can Chi, twelve-palace natal charts, reverse chart and weight searches, Four Pillars, Cân Xương, and selected annual and monthly transit layers. The default Lập lá số workspace follows the supplied demo layout. It includes five themes, saved chart comparison, local consent-based candidate matching, chart exports and a separate protected Testering health view.
 
 ## Run locally
 
@@ -27,4 +27,8 @@ For a faster standalone UI workflow, run `java -jar backend/bootstrap/target/tuv
 
 ## Scope
 
-This milestone implements the calendar foundation and selected interface work. It does not calculate Tam Hợp Phái palace or star placements, Bát Tự, Cân Xương, fortune periods or candidate ranking. Chart-specific reverse search requires a verified forward RuleSet. See the [demo references](docs/DEMO_REFERENCE.md), [implementation matrix](docs/DEMO_IMPLEMENTATION_MATRIX.md), [roadmap](ROADMAP.md), [phase report](docs/PHASE_1_2.md), [source records](docs/RULE_SOURCE_REGISTRY.md) and [API contract](docs/openapi.yaml).
+Supported Gregorian civil dates are **1990-01-01 to 2049-12-31**, fixed UTC+07:00. Enter a birth time and calculation gender to compute placements. Natal charts and Cân Xương currently support regular lunar months. The explicitly versioned Vietnamese natal reference profile is described in the [calculation specification](docs/TUVI_CALCULATION_SPEC.md).
+
+For the demo date use **15/06/1998, 12:30, Nam**. The screen computes its own chart from these inputs. The demo's illustrative star positions and score are not stored as expected results. Use Đánh giá lá số to enter custom criteria. Candidate matching and Kho lá số store data only in the current browser. Use In & xuất dữ liệu to choose a saved chart.
+
+See the [implementation matrix](docs/DEMO_IMPLEMENTATION_MATRIX.md), [source records](docs/RULE_SOURCE_REGISTRY.md), [API contract](docs/openapi.yaml) and [roadmap](ROADMAP.md) for limits. There is no shared applicant database, traditional scoring baseline, or complete production engineering scheduler yet.

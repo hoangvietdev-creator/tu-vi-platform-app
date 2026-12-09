@@ -36,7 +36,7 @@ class VietnameseCalendarTest {
 
     @Test
     void rejectsUnsupportedDateAndNonexistentLeapMonth() {
-        assertThatIllegalArgumentException().isThrownBy(() -> calendar.toLunar(LocalDate.of(1999, 12, 31)));
+        assertThatIllegalArgumentException().isThrownBy(() -> calendar.toLunar(LocalDate.of(1989, 12, 31)));
         assertThatIllegalArgumentException().isThrownBy(() -> calendar.toLunar(LocalDate.of(2050, 1, 1)));
         assertThatIllegalArgumentException().isThrownBy(() -> calendar.toSolar(new VietnameseCalendar.LunarDate(2024, 1, 1, true)));
     }

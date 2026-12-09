@@ -9,7 +9,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = CalendarController.class)
+@RestControllerAdvice(assignableTypes = {CalendarController.class, NatalController.class, BaziController.class, BoneWeightController.class})
 class ApiErrors {
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
     ResponseEntity<ProblemDetail> invalidBody() {

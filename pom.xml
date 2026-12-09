@@ -17,6 +17,7 @@
     </properties>
     <modules>
         <module>backend/calendar-engine</module>
+        <module>backend/tuvi-engine</module>
         <module>backend/bootstrap</module>
     </modules>
 </project>

@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, NavLink, Route, Routes } from 'react-router'
+import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -9,6 +9,13 @@ import { Compass, Icon } from './icons'
 import { normalizeName, starGroups } from './catalog'
 import { calendarRequest, firstDate, lastDate } from './api'
 import type { LookupResult } from './api'
+import { chartRequest } from './natal'
+import type { Birth, Gender, NatalResult } from './natal'
+import { CandidatesScreen } from './Candidates'
+import { FortuneScreen } from './Fortune'
+import { BaziScreen, BoneWeightScreen } from './Calculations'
+import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
+import { downloadJson, LibraryScreen, ComparisonScreen, ExportScreen, HistoryScreen, WorkspaceProvider, useWorkspace } from './workspace'
 import '@tuvi/theme-system/themes.css'
 import './style.css'
 
@@ -21,20 +28,20 @@ interface NavPage { label: string; icon: string; url?: string }
 const navigation: { label: string; pages: NavPage[] }[] = [
   { label: 'QUẢN LÝ LÁ SỐ', pages: [
     { label: 'Lập lá số', icon: 'chart', url: '/' },
-    { label: 'Kho lá số', icon: 'archive' },
-    { label: 'So sánh lá số', icon: 'compare' },
+    { label: 'Kho lá số', icon: 'archive', url: '/kho-la-so' },
+    { label: 'So sánh lá số', icon: 'compare', url: '/so-sanh' },
   ] },
   { label: 'TRUY XUẤT & TÌM KIẾM', pages: [
     { label: 'Truy xuất ngược', icon: 'search', url: '/truy-xuat' },
-    { label: 'Tìm kiếm ứng viên', icon: 'person' },
-    { label: 'Ứng viên đã lưu', icon: 'stars' },
-    { label: 'Lịch sử truy xuất', icon: 'clock' },
+    { label: 'Tìm kiếm ứng viên', icon: 'person', url: '/ung-vien' },
+    { label: 'Ứng viên đã lưu', icon: 'stars', url: '/ung-vien-da-luu' },
+    { label: 'Lịch sử truy xuất', icon: 'clock', url: '/lich-su' },
   ] },
   { label: 'TÍNH TOÁN', pages: [
-    { label: 'Bát Tự', icon: 'diamond' },
-    { label: 'Cân Xương', icon: 'scales' },
-    { label: 'Sao lưu & vận hạn', icon: 'stars' },
-    { label: 'Đánh giá lá số', icon: 'diamond' },
+    { label: 'Bát Tự', icon: 'diamond', url: '/bat-tu' },
+    { label: 'Cân Xương', icon: 'scales', url: '/can-xuong' },
+    { label: 'Sao lưu & vận hạn', icon: 'stars', url: '/van-han' },
+    { label: 'Đánh giá lá số', icon: 'diamond', url: '/danh-gia' },
   ] },
   { label: 'TRI THỨC', pages: [
     { label: 'Danh mục tinh diệu', icon: 'stars', url: '/tinh-dieu' },
@@ -81,19 +88,34 @@ function App() {
         </div>)}
         <div className="nav-group">
           <h2>HỆ THỐNG</h2>
-          {navItem({ label: 'In & xuất dữ liệu', icon: 'archive' })}
+          {navItem({ label: 'In & xuất dữ liệu', icon: 'archive', url: '/xuat-du-lieu' })}
           <details className="desktop-theme">
             <summary><Icon name="palette" size={14}/>Giao diện</summary>
             {themeSelect}
           </details>
-          {navItem({ label: 'Cài đặt', icon: 'settings' })}
+          {navItem({ label: 'Cài đặt', icon: 'settings', url: '/cai-dat' })}
         </div>
       </nav>
     </aside>
     <div className="workspace">
       <main>
         <Routes>
-          <Route path="/" element={<LookupScreen themeName={themeName}/>}/>
+          <Route path="/" element={<LookupRoute themeName={themeName}/>}/>
+          <Route path="/truy-xuat-la-so" element={<ChartSearchScreen/>}/>
+          <Route path="/van-han" element={<FortuneScreen/>}/>
+          <Route path="/bat-tu" element={<BaziScreen/>}/>
+          <Route path="/can-xuong" element={<BoneWeightScreen/>}/>
+          <Route path="/danh-gia" element={<ScoringScreen/>}/>
+          <Route path="/kho-la-so" element={<LibraryScreen/>}/>
+          <Route path="/so-sanh" element={<ComparisonScreen/>}/>
+          <Route path="/ung-vien" element={<CandidatesScreen key="rank"/>}/>
+          <Route path="/ung-vien-da-luu" element={<CandidatesScreen shortlist key="shortlist"/>}/>
+          <Route path="/lich-su" element={<HistoryScreen/>}/>
+          <Route path="/xuat-du-lieu" element={<ExportScreen/>}/>
+          <Route path="/cai-dat" element={<section className="panel sources"><h1>Cài đặt</h1>
+            <p>Giao diện được lưu trong trình duyệt này.</p><div className="settings-theme">{themeSelect}</div>
+            <p>Kho và lịch sử được lưu riêng trên trình duyệt. Mở từng trang để xóa dữ liệu đã lưu.</p>
+          </section>}/>
           <Route path="/truy-xuat" element={<CalendarSearchScreen/>}/>
           <Route path="/tinh-dieu" element={<StarCatalog/>}/>
           <Route path="/nguon" element={<Sources/>}/>
@@ -104,29 +126,50 @@ function App() {
   </div>
 }
 
-function LookupScreen({ themeName }: { themeName?: string }) {
-  const [mode, setMode] = useState<'solar' | 'lunar'>('solar')
-  const [lunar, setLunar] = useState({ year: 0, month: 0, day: 0, leap: false })
+function LookupRoute({ themeName }: { themeName?: string }) {
+  const location = useLocation()
+  const restore = location.state as { birth?: Birth; name?: string; forecastYear?: string; id?: string } | null
+  return <LookupScreen key={location.key} themeName={themeName} restore={restore}/>
+}
+
+function LookupScreen({ themeName, restore }: {
+  themeName?: string
+  restore: { birth?: Birth; name?: string; forecastYear?: string; id?: string } | null
+}) {
+  const { saveChart } = useWorkspace()
+  const [mode, setMode] = useState<'solar' | 'lunar'>(restore?.birth?.lunarDate ? 'lunar' : 'solar')
+  const [date, setDate] = useState(restore?.birth?.date ?? '')
+  const [lunar, setLunar] = useState(restore?.birth?.lunarDate ?? { year: 0, month: 0, day: 0, leap: false })
+  const [saved, setSaved] = useState('')
   const lookup = useMutation({
-    mutationFn: async ({ endpoint, body, name, forecastYear }: {
-      endpoint: 'lookup' | 'solar'; body: object; name: string; forecastYear: string
-    }) => ({ result: await calendarRequest<LookupResult>(endpoint, body), name, forecastYear }),
+    mutationFn: async ({ endpoint, body, birth, name, forecastYear }: {
+      endpoint: 'lookup' | 'solar'; body: object; birth: Birth | null; name: string; forecastYear: string
+    }) => {
+      if (birth) {
+        const result = await chartRequest<NatalResult>('natal', birth)
+        return { result, chart: result.chart, ruleVersion: result.ruleVersion, birth, name, forecastYear }
+      }
+      const result = await calendarRequest<LookupResult>(endpoint, body)
+      return { result, chart: null, ruleVersion: null, birth, name, forecastYear }
+    },
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setSaved('')
     const data = new FormData(event.currentTarget)
     const read = (key: string) => String(data.get(key) ?? '').trim()
-    const time = read('time') || null
-    const name = read('name')
-    const forecastYear = read('forecastYear')
-    if (mode === 'solar') {
-      lookup.mutate({ endpoint: 'lookup', body: { date: read('date'), time }, name, forecastYear })
-    } else {
-      lookup.mutate({ endpoint: 'solar', body: { lunarDate: lunar, time }, name, forecastYear })
-    }
+    const time = read('time')
+    const selected = read('gender')
+    const gender = selected === 'MALE' || selected === 'FEMALE' ? selected as Gender : null
+    const input = mode === 'solar' ? { date } : { lunarDate: lunar }
+    const birth = time && gender ? { ...input, time, gender } : null
+    lookup.mutate({ endpoint: mode === 'solar' ? 'lookup' : 'solar', body: { ...input, time: time || null },
+      birth, name: read('name'), forecastYear: read('forecastYear') })
   }
 
+  const output = lookup.data
+  const openDetails = Boolean(restore?.name || restore?.forecastYear || restore?.birth?.lunarDate)
   return <section className="natal-page">
     <div className="page-heading">
       <div><h1>Lập lá số Tử Vi</h1><p>{themeName} · Tam Hợp Phái</p></div>
@@ -134,43 +177,54 @@ function LookupScreen({ themeName }: { themeName?: string }) {
     <form className="panel birth-panel" onSubmit={submit} aria-label="Thông tin ngày sinh">
       <div className="birth-row">
         {mode === 'solar' ? <label>Ngày sinh
-          <input name="date" type="date" min={firstDate} max={lastDate} required/>
+          <input name="date" type="date" min={firstDate} max={lastDate} value={date} onChange={e => setDate(e.target.value)} required/>
         </label> : <fieldset className="lunar-inputs"><legend>Ngày sinh âm lịch</legend>
           {(['day', 'month', 'year'] as const).map((field, index) => <label key={field}>{['Ngày', 'Tháng', 'Năm'][index]}
-            <input type="number" required min={field === 'year' ? 1999 : 1} max={{ day: 30, month: 12, year: 2049 }[field]}
+            <input type="number" required min={field === 'year' ? 1989 : 1} max={{ day: 30, month: 12, year: 2049 }[field]}
               value={lunar[field] || ''} onChange={event => setLunar({ ...lunar, [field]: Number(event.target.value) })}/>
           </label>)}
         </fieldset>}
-        <label>Giờ sinh<input name="time" type="time"/></label>
-        <label>Giới tính<select name="gender" defaultValue="">
-          <option value="">Chưa chọn</option><option value="male">Nam</option><option value="female">Nữ</option>
+        <label>Giờ sinh<input name="time" type="time" defaultValue={restore?.birth?.time}/></label>
+        <label>Giới tính<select name="gender" defaultValue={restore?.birth?.gender ?? ""}>
+          <option value="">Chưa chọn</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option>
         </select></label>
         <button className="primary-button" type="submit" disabled={lookup.isPending}>
           {lookup.isPending ? 'Đang tra lịch…' : 'Lập lá số'}
         </button>
       </div>
-      <details className="birth-options">
+      <details className="birth-options" open={openDetails || undefined}>
         <summary>Thông tin bổ sung</summary>
         <div className="birth-option-fields">
-          <label>Họ tên<input name="name" maxLength={80} autoComplete="off"/></label>
+          <label>Họ tên<input name="name" defaultValue={restore?.name} maxLength={80} autoComplete="off"/></label>
           <label>Loại lịch<select value={mode} onChange={event => setMode(event.target.value === 'solar' ? 'solar' : 'lunar')}>
             <option value="solar">Dương lịch</option><option value="lunar">Âm lịch</option>
           </select></label>
           {mode === 'lunar' && <label className="check-label"><input type="checkbox" checked={lunar.leap}
             onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/>Tháng nhuận</label>}
-          <label>Năm xem<input name="forecastYear" type="number" min="1" max="9999"/></label>
+          <label>Năm xem<input name="forecastYear" defaultValue={restore?.forecastYear} type="number" min="1" max="9999"/></label>
         </div>
       </details>
     </form>
     <div className="chart-frame" aria-busy={lookup.isPending}>
-      <Chart result={lookup.data?.result} name={lookup.data?.name} forecastYear={lookup.data?.forecastYear}/>
+      <Chart result={output?.result} chart={output?.chart} name={output?.name} forecastYear={output?.forecastYear}/>
     </div>
     {lookup.isError && <p className="error chart-note" role="alert">{lookup.error.message}</p>}
     <p className="chart-note" role="status">
-      {lookup.isSuccess ? 'Đã tra lịch và Can Chi theo giờ Việt Nam. ' : 'Nhập ngày sinh để tra lịch và Can Chi. '}
-      Chưa có bộ quy tắc Tam Hợp Phái đã xác minh để an cung, an sao hoặc tính điểm.
+      {output?.chart ? `Bộ quy tắc ${output.ruleVersion}. ` : output?.birth && output.result.day.lunarDate.leap
+        ? 'Đã tra lịch. Quy ước an sao tháng nhuận đang chờ xác minh. '
+        : 'Nhập giờ sinh và giới tính để an cung, an sao. '}
+      {saved}
     </p>
-    <p className="chart-note"><NavLink to="/nguon">Chính sách lịch</NavLink> · 01/01/2000–31/12/2049 · UTC+07:00</p>
+    {output?.chart && output.birth && <div className="chart-actions">
+      <button type="button" className="secondary-button" onClick={() =>
+        setSaved(saveChart(output, restore?.id) ? 'Đã lưu trên trình duyệt.' : 'Không lưu được trên trình duyệt này.')}>
+        {restore?.id ? 'Cập nhật lá số' : 'Lưu lá số'}</button>
+      <NavLink className="secondary-button" to="/van-han" state={{ birth: output.birth, forecastYear: output.forecastYear }}>Xem vận hạn</NavLink>
+      <NavLink className="secondary-button" to="/danh-gia" state={{ birth: output.birth }}>Đánh giá</NavLink>
+      <button type="button" className="secondary-button" onClick={() => window.print()}>In lá số</button>
+      <button type="button" className="secondary-button" onClick={() => downloadJson('tuvi-la-so.json', output)}>Xuất JSON</button>
+    </div>}
+    <p className="chart-note"><NavLink to="/nguon">Chính sách lịch</NavLink> · 01/01/1990–31/12/2049 · UTC+07:00</p>
   </section>
 }
 
@@ -199,13 +253,19 @@ function Sources() {
       <ul><li><a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a></li>
         <li><a href="https://github.com/NghiaCaNgao/LunarDate">LunarDate</a></li>
         <li><a href="https://www.informatik.uni-leipzig.de/~duc/amlich/">Âm lịch Việt Nam, Hồ Ngọc Đức</a></li></ul>
-      <h2>Quy tắc Tử Vi</h2>
-      <p>Chưa có bộ quy tắc Tam Hợp Phái đã kiểm chứng để an cung, an sao hoặc tính vận hạn. Tử Vi là một hệ thống truyền thống và không phải dự báo được kiểm chứng khoa học.</p>
+      <h2>Quy tắc Tử Vi và phép tính liên quan</h2>
+      <ul>
+        <li><a href="https://pypi.org/project/lasotuvi/0.1.2/">lasotuvi 0.1.2</a> · an cung, an sao và Tuần/Triệt</li>
+        <li><a href="https://www.npmjs.com/package/iztro/v/2.6.5">iztro 2.6.5</a> · đối chiếu chính tinh, Trường Sinh và vận hạn</li>
+        <li><a href="https://www.npmjs.com/package/lunar-javascript/v/1.7.7">lunar-javascript 1.7.7</a> · tiết khí và Bát Tự</li>
+        <li><a href="https://www.npmjs.com/package/dsh-metaphysics/v/0.90.4">dsh-metaphysics 0.90.4</a> · bảng Cân Xương</li>
+      </ul>
+      <p>Bản hiện tại dùng hồ sơ quy tắc vi-natal-reference để an cung và an sao. Sao lưu có phiên bản riêng. Các quy ước an sao tháng nhuận chưa được phát hành. Tử Vi là một hệ thống truyền thống và không phải dự báo được kiểm chứng khoa học.</p>
     </section>
   </>
 }
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000, refetchOnWindowFocus: false } } })
 createRoot(document.getElementById('root')!).render(
-  <BrowserRouter><QueryClientProvider client={queryClient}><App/></QueryClientProvider></BrowserRouter>,
+  <BrowserRouter><QueryClientProvider client={queryClient}><WorkspaceProvider><App/></WorkspaceProvider></QueryClientProvider></BrowserRouter>,
 )

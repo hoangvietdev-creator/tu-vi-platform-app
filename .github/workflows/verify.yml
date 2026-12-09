@@ -23,7 +23,7 @@ jobs:
       - run: |
           pnpm calendar:generate
           pnpm api:generate
-          git diff --exit-code -- backend/calendar-engine/src/main/resources/lunar-months.csv apps/web/src/calendar-api.generated.ts
+          git diff --exit-code -- backend/calendar-engine/src/main/resources/lunar-months.csv backend/calendar-engine/src/main/resources/bazi-terms.csv apps/web/src/calendar-api.generated.ts
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: |
