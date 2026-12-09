@@ -40,7 +40,7 @@ export function CalendarSearchScreen() {
 
   const page = query.data?.page
   return <>
-    <div className="page-heading"><div><h1>Truy xuất lịch</h1><p>Tìm ngày dương khớp với điều kiện âm lịch và địa chi.</p></div></div>
+    <div className="page-heading"><div><h1>Truy xuất ngược</h1><p>Tìm ngày theo âm lịch và địa chi. Điều kiện theo tinh diệu chưa được hỗ trợ.</p></div></div>
     <section className="panel search-panel">
       <div className="panel-heading"><span className="icon-frame"><Icon name="search"/></span><div><h2>Điều kiện truy xuất</h2><p>Các điều kiện đã chọn phải đồng thời thỏa mãn.</p></div></div>
       <form onSubmit={submit}>

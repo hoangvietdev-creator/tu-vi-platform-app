@@ -1,6 +1,14 @@
 import type { ReactNode } from 'react'
 
 const icons: Record<string, ReactNode> = {
+  chart: <><rect x="4" y="4" width="16" height="16" rx="1"/><path d="M4 9h16M4 15h16M9 4v16m6-16v16"/></>,
+  archive: <><path d="M5 9h14v11H5zM4 4h16v5H4zM10 13h4"/></>,
+  compare: <><rect x="3" y="5" width="8" height="14" rx="1"/><rect x="13" y="5" width="8" height="14" rx="1"/></>,
+  person: <><circle cx="12" cy="7" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2Z"/></>,
+  clock: <><circle cx="12" cy="12" r="8"/><path d="M12 8v5l3 1"/></>,
+  diamond: <path d="m12 4 8 8-8 8-8-8Z"/>,
+  scales: <path d="M12 3v18m-5 0h10M5 7h14M5 7l-3 7h6L5 7Zm14 0-3 7h6l-3-7Z"/>,
+  settings: <><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3m9-9h-3M6 12H3m15-6-2 2m-8 8-2 2m12 0-2-2M8 8 6 6"/></>,
   calendar: <><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16m-11 4h2m3 0h2"/></>,
   search: <><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></>,
   stars: <><path d="M11 2.5 13 9l6.5 2-6.5 2-2 6.5L9 13l-6.5-2L9 9zm7 13v6m-3-3h6"/></>,
@@ -17,16 +25,11 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
     strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icons[name]}</svg>
 }
 
-export function Compass({ size = 40, className }: { size?: number; className?: string }) {
-  return <svg className={className} viewBox="0 0 80 80" width={size} height={size} fill="none" aria-hidden="true">
-    <circle cx="40" cy="40" r="37" stroke="currentColor" strokeWidth="1.4"/>
-    <circle cx="40" cy="40" r="29" stroke="currentColor" strokeWidth=".8" strokeDasharray="1.6 4.1"/>
-    <circle cx="40" cy="40" r="24" stroke="currentColor" strokeWidth=".65"/>
-    <path d="m40 7 5 28 28 5-28 5-5 28-5-28-28-5 28-5Z" stroke="currentColor" strokeWidth="1.2"/>
-    <path d="M40 7v33H7l28-5ZM73 40H40v33l5-28Z" fill="currentColor"/>
-    <path d="m22 22 15 11 3 7-7-3Zm36 0-11 15-7 3 3-7Zm0 36L43 47l-3-7 7 3ZM22 58l11-15 7-3-3 7Z"
-      stroke="currentColor" strokeWidth=".8"/>
-    <circle cx="40" cy="40" r="4.5" fill="currentColor"/>
+export function Compass({ size = 22 }: { size?: number }) {
+  return <svg viewBox="0 0 24 24" width={size} height={size} fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.35"/>
+    <path d="m15.8 7.7-2.2 6.4-5.4 2.2 2.2-6.4 5.4-2.2Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round"/>
+    <path d="m15.8 7.7-2.2 6.4-3.2-4.2 5.4-2.2Z" fill="currentColor"/>
   </svg>
 }
 

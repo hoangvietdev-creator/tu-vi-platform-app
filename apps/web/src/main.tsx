@@ -1,13 +1,13 @@
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarSearchScreen } from './search'
 import { Chart } from './Chart'
 import { Compass, Icon } from './icons'
 import { normalizeName, starGroups } from './catalog'
-import { calendarRequest, firstDate, lastDate, intervalLabel } from './api'
+import { calendarRequest, firstDate, lastDate } from './api'
 import type { LookupResult } from './api'
 import '@tuvi/theme-system/themes.css'
 import './style.css'
@@ -16,140 +16,162 @@ const themes = [
   ['jade-gold', 'Ngọc Lục Kim'], ['porcelain-blue', 'Bạch Ngọc Lam'], ['ink-wash', 'Thủy Mặc'],
   ['black-vermilion', 'Huyền Chu Sa'], ['antique-paper', 'Hoàng Kim Cổ Thư'],
 ]
-const links = [
-  { label: 'TÍNH TOÁN', pages: [{ url: '/', icon: 'calendar', label: 'Lịch sinh & Can Chi' }] },
-  { label: 'TRUY XUẤT & TÌM KIẾM', pages: [{ url: '/truy-xuat', icon: 'search', label: 'Truy xuất lịch' }] },
-  { label: 'TRI THỨC', pages: [{ url: '/tinh-dieu', icon: 'stars', label: 'Danh mục tinh diệu' }, { url: '/nguon', icon: 'book', label: 'Nguồn tham khảo' }] },
+
+interface NavPage { label: string; icon: string; url?: string }
+const navigation: { label: string; pages: NavPage[] }[] = [
+  { label: 'QUẢN LÝ LÁ SỐ', pages: [
+    { label: 'Lập lá số', icon: 'chart', url: '/' },
+    { label: 'Kho lá số', icon: 'archive' },
+    { label: 'So sánh lá số', icon: 'compare' },
+  ] },
+  { label: 'TRUY XUẤT & TÌM KIẾM', pages: [
+    { label: 'Truy xuất ngược', icon: 'search', url: '/truy-xuat' },
+    { label: 'Tìm kiếm ứng viên', icon: 'person' },
+    { label: 'Ứng viên đã lưu', icon: 'stars' },
+    { label: 'Lịch sử truy xuất', icon: 'clock' },
+  ] },
+  { label: 'TÍNH TOÁN', pages: [
+    { label: 'Bát Tự', icon: 'diamond' },
+    { label: 'Cân Xương', icon: 'scales' },
+    { label: 'Sao lưu & vận hạn', icon: 'stars' },
+    { label: 'Đánh giá lá số', icon: 'diamond' },
+  ] },
+  { label: 'TRI THỨC', pages: [
+    { label: 'Danh mục tinh diệu', icon: 'stars', url: '/tinh-dieu' },
+    { label: 'Nguồn tham khảo', icon: 'book', url: '/nguon' },
+  ] },
 ]
 
 function App() {
   const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'jade-gold')
+  const [showMenu, setShowMenu] = useState(false)
+  const themeName = themes.find(([id]) => id === theme)?.[1]
+
   function selectTheme(value: string) {
     document.documentElement.dataset.theme = value
     setTheme(value)
     try { localStorage.setItem('tuvi-theme', value) } catch { /* theme still applies */ }
   }
 
+  const themeSelect = <select value={theme} onChange={event => selectTheme(event.target.value)} aria-label="Giao diện">
+    {themes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+  </select>
+
+  function navItem(page: NavPage) {
+    const label = <><Icon name={page.icon} size={14}/><span>{page.label}</span></>
+    return page.url
+      ? <NavLink end key={page.label} to={page.url} onClick={() => setShowMenu(false)}>{label}</NavLink>
+      : <span key={page.label} className="unavailable-nav" aria-disabled="true" title="Chưa hỗ trợ">{label}</span>
+  }
+
   return <div className="app-shell">
     <aside className="sidebar">
-      <NavLink to="/" className="brand" aria-label="Trang lịch sinh TuVi Engine 5.0">
-        <Compass size={39} /><span><strong>TuVi Engine 5.0</strong><small>Tam Hợp Phái</small></span>
-      </NavLink>
-      <nav aria-label="Điều hướng chính">
-        {links.map(({ label, pages }) => <div className="nav-group" key={label}>
+      <div className="brand-row">
+        <NavLink to="/" className="brand" aria-label="Trang lập lá số TuVi Engine 5.0">
+          <Compass size={22}/><span><strong>TuVi Engine 5.0</strong><small>Tam Hợp Phái</small></span>
+        </NavLink>
+        <div className="mobile-theme">{themeSelect}</div>
+      </div>
+      <button type="button" className="mobile-menu" aria-expanded={showMenu} aria-controls="main-navigation"
+        onClick={() => setShowMenu(!showMenu)}>Điều hướng</button>
+      <nav id="main-navigation" className={showMenu ? 'menu-open' : undefined} aria-label="Điều hướng chính">
+        {navigation.map(({ label, pages }) => <div className="nav-group" key={label}>
           <h2>{label}</h2>
-          {pages.map((page) => <NavLink end key={page.url} to={page.url}>
-            <Icon name={page.icon}/><span>{page.label}</span><Icon name="chevron" size={13}/>
-          </NavLink>)}
+          {pages.map(navItem)}
         </div>)}
+        <div className="nav-group">
+          <h2>HỆ THỐNG</h2>
+          {navItem({ label: 'In & xuất dữ liệu', icon: 'archive' })}
+          <details className="desktop-theme">
+            <summary><Icon name="palette" size={14}/>Giao diện</summary>
+            {themeSelect}
+          </details>
+          {navItem({ label: 'Cài đặt', icon: 'settings' })}
+        </div>
       </nav>
-      <div className="sidebar-footer"><span className="signal"/><span>Giờ Việt Nam · UTC+07:00</span></div>
     </aside>
     <div className="workspace">
-      <header className="topbar">
-        <div className="crumb"><Compass size={21}/><span>Tử Vi</span><Icon name="chevron" size={13}/><Routes>
-          <Route path="/" element={<strong>Lịch sinh</strong>}/>
-          <Route path="/truy-xuat" element={<strong>Truy xuất lịch</strong>}/>
-          <Route path="/tinh-dieu" element={<strong>Danh mục tinh diệu</strong>}/>
-          <Route path="/nguon" element={<strong>Nguồn tham khảo</strong>}/>
-        </Routes></div>
-        <label className="theme-select"><Icon name="palette" size={16}/><select value={theme} onChange={event => selectTheme(event.target.value)} aria-label="Giao diện">
-          {themes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-        </select></label>
-      </header>
       <main>
         <Routes>
-          <Route path="/" element={<LookupScreen/>}/>
+          <Route path="/" element={<LookupScreen themeName={themeName}/>}/>
           <Route path="/truy-xuat" element={<CalendarSearchScreen/>}/>
           <Route path="/tinh-dieu" element={<StarCatalog/>}/>
           <Route path="/nguon" element={<Sources/>}/>
-          <Route path="*" element={<><h1>Trang không tồn tại</h1><NavLink to="/">Về lịch sinh</NavLink></>}/>
+          <Route path="*" element={<><h1>Trang không tồn tại</h1><NavLink to="/">Về trang lập lá số</NavLink></>}/>
         </Routes>
       </main>
     </div>
   </div>
 }
 
-const example = { date: '2025-01-29', time: '08:30' }
-
-function LookupScreen() {
+function LookupScreen({ themeName }: { themeName?: string }) {
   const [mode, setMode] = useState<'solar' | 'lunar'>('solar')
-  const [date, setDate] = useState(example.date)
-  const [time, setTime] = useState(example.time)
-  const [name, setName] = useState('')
-  const [submittedName, setSubmittedName] = useState('')
-  const [lunar, setLunar] = useState({ year: 2025, month: 1, day: 1, leap: false })
-  const [request, setRequest] = useState<{ endpoint: string; body: object }>({ endpoint: 'lookup', body: example })
-  const query = useQuery({
-    queryKey: ['calendar', request],
-    queryFn: ({ signal }) => calendarRequest<LookupResult>(request.endpoint, request.body, signal),
+  const [lunar, setLunar] = useState({ year: 0, month: 0, day: 0, leap: false })
+  const lookup = useMutation({
+    mutationFn: async ({ endpoint, body, name, forecastYear }: {
+      endpoint: 'lookup' | 'solar'; body: object; name: string; forecastYear: string
+    }) => ({ result: await calendarRequest<LookupResult>(endpoint, body), name, forecastYear }),
   })
 
-  function submit(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const next = mode === 'solar'
-      ? { endpoint: 'lookup', body: { date, time: time || null } }
-      : { endpoint: 'solar', body: { lunarDate: lunar, time: time || null } }
-    if (JSON.stringify(next) === JSON.stringify(request)) {
-      void query.refetch()
+    const data = new FormData(event.currentTarget)
+    const read = (key: string) => String(data.get(key) ?? '').trim()
+    const time = read('time') || null
+    const name = read('name')
+    const forecastYear = read('forecastYear')
+    if (mode === 'solar') {
+      lookup.mutate({ endpoint: 'lookup', body: { date: read('date'), time }, name, forecastYear })
     } else {
-      setRequest(next)
+      lookup.mutate({ endpoint: 'solar', body: { lunarDate: lunar, time }, name, forecastYear })
     }
-    setSubmittedName(name.trim())
   }
 
-  return <>
+  return <section className="natal-page">
     <div className="page-heading">
-      <div><h1>Lịch sinh &amp; Can Chi</h1><p>Đổi lịch âm dương và tra Can Chi theo giờ Việt Nam.</p></div>
-      <NavLink className="secondary-button heading-action" to="/truy-xuat"><Icon name="search" size={16}/> Truy xuất lịch</NavLink>
+      <div><h1>Lập lá số Tử Vi</h1><p>{themeName} · Tam Hợp Phái</p></div>
     </div>
-    <div className="lookup-layout">
-      <section className="panel birth-panel" aria-labelledby="birth-title">
-        <div className="panel-heading"><span className="icon-frame"><Icon name="calendar" size={20}/></span>
-          <div><h2 id="birth-title">Thông tin ngày sinh</h2><p>Chọn lịch dương hoặc lịch âm.</p></div></div>
-        <form onSubmit={submit}>
-          <div className="segmented" role="group" aria-label="Loại lịch">
-            <button type="button" aria-pressed={mode === 'solar'} onClick={() => setMode('solar')}>Dương lịch</button>
-            <button type="button" aria-pressed={mode === 'lunar'} onClick={() => setMode('lunar')}>Âm lịch</button>
-          </div>
-          <label>Họ tên <span className="optional">Không bắt buộc</span>
-            <input value={name} onChange={event => setName(event.target.value)} placeholder="Nhập họ tên" maxLength={80}/>
-          </label>
-          {mode === 'solar' ? <label>Ngày sinh dương lịch
-            <input type="date" value={date} min={firstDate} max={lastDate} required onChange={event => setDate(event.target.value)}/>
-          </label> : <>
-            <fieldset className="lunar-inputs"><legend>Ngày sinh âm lịch</legend>
-              {(['day', 'month', 'year'] as const).map((field, index) => <label key={field}>{['Ngày','Tháng','Năm'][index]}
-                <input type="number" required min={field === 'year' ? 1999 : 1} max={{ day: 30, month: 12, year: 2049 }[field]}
-                  value={lunar[field] || ''} onChange={event => setLunar({ ...lunar, [field]: Number(event.target.value) })}/>
-              </label>)}
-            </fieldset>
-            <label className="check-label"><input type="checkbox" checked={lunar.leap} onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/> Tháng nhuận</label>
-          </>}
-          <label>Giờ sinh <span className="optional">Không bắt buộc</span>
-            <input type="time" value={time} onChange={event => setTime(event.target.value)}/>
-          </label>
-          <button className="primary-button" type="submit" disabled={query.isFetching}><Icon name="calendar" size={17}/> {query.isFetching ? 'Đang tính…' : 'Xem lịch sinh'} <Icon name="arrow" size={17}/></button>
-        </form>
-        <div className="form-note"><Icon name="info" size={17}/><span>Hỗ trợ từ 01/01/2000 đến 31/12/2049. Ngày mới bắt đầu lúc 00:00.</span></div>
-      </section>
-      <section className="panel result-panel" aria-labelledby="results-title">
-        <div className="result-heading"><div><h2 id="results-title">Địa chi &amp; giờ sinh</h2>
-          <p>Các khung giờ trong ngày theo 12 địa chi.</p></div><span className="offset"><span/> UTC+07:00</span></div>
-        {query.isError && <p className="error" role="alert">{query.error.message}</p>}
-        <Chart result={query.isFetching ? undefined : query.data} name={submittedName}/>
-        <div className="result-foot">
-          {query.data?.interval && !query.isFetching ? <span><strong>{query.data.interval.hourCanChi.label}</strong> · {intervalLabel(query.data.interval)}</span> : <span>Giờ sinh hiển thị theo khoảng</span>}
-          <NavLink to="/nguon">Chính sách lịch <Icon name="chevron" size={13}/></NavLink>
+    <form className="panel birth-panel" onSubmit={submit} aria-label="Thông tin ngày sinh">
+      <div className="birth-row">
+        {mode === 'solar' ? <label>Ngày sinh
+          <input name="date" type="date" min={firstDate} max={lastDate} required/>
+        </label> : <fieldset className="lunar-inputs"><legend>Ngày sinh âm lịch</legend>
+          {(['day', 'month', 'year'] as const).map((field, index) => <label key={field}>{['Ngày', 'Tháng', 'Năm'][index]}
+            <input type="number" required min={field === 'year' ? 1999 : 1} max={{ day: 30, month: 12, year: 2049 }[field]}
+              value={lunar[field] || ''} onChange={event => setLunar({ ...lunar, [field]: Number(event.target.value) })}/>
+          </label>)}
+        </fieldset>}
+        <label>Giờ sinh<input name="time" type="time"/></label>
+        <label>Giới tính<select name="gender" defaultValue="">
+          <option value="">Chưa chọn</option><option value="male">Nam</option><option value="female">Nữ</option>
+        </select></label>
+        <button className="primary-button" type="submit" disabled={lookup.isPending}>
+          {lookup.isPending ? 'Đang tra lịch…' : 'Lập lá số'}
+        </button>
+      </div>
+      <details className="birth-options">
+        <summary>Thông tin bổ sung</summary>
+        <div className="birth-option-fields">
+          <label>Họ tên<input name="name" maxLength={80} autoComplete="off"/></label>
+          <label>Loại lịch<select value={mode} onChange={event => setMode(event.target.value === 'solar' ? 'solar' : 'lunar')}>
+            <option value="solar">Dương lịch</option><option value="lunar">Âm lịch</option>
+          </select></label>
+          {mode === 'lunar' && <label className="check-label"><input type="checkbox" checked={lunar.leap}
+            onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/>Tháng nhuận</label>}
+          <label>Năm xem<input name="forecastYear" type="number" min="1" max="9999"/></label>
         </div>
-      </section>
+      </details>
+    </form>
+    <div className="chart-frame" aria-busy={lookup.isPending}>
+      <Chart result={lookup.data?.result} name={lookup.data?.name} forecastYear={lookup.data?.forecastYear}/>
     </div>
-    <section className="help-strip">
-      <span className="icon-frame"><Icon name="search" size={20}/></span>
-      <div><h2>Tìm ngày theo điều kiện</h2><p>Lọc theo khoảng ngày, ngày âm hoặc địa chi. Kết quả theo thứ tự ngày dương lịch.</p></div>
-      <NavLink to="/truy-xuat" className="secondary-button">Mở truy xuất <Icon name="arrow" size={16}/></NavLink>
-    </section>
-  </>
+    {lookup.isError && <p className="error chart-note" role="alert">{lookup.error.message}</p>}
+    <p className="chart-note" role="status">
+      {lookup.isSuccess ? 'Đã tra lịch và Can Chi theo giờ Việt Nam. ' : 'Nhập ngày sinh để tra lịch và Can Chi. '}
+      Chưa có bộ quy tắc Tam Hợp Phái đã xác minh để an cung, an sao hoặc tính điểm.
+    </p>
+    <p className="chart-note"><NavLink to="/nguon">Chính sách lịch</NavLink> · 01/01/2000–31/12/2049 · UTC+07:00</p>
+  </section>
 }
 
 function StarCatalog() {
