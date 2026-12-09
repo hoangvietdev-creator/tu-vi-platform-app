@@ -3,8 +3,9 @@ import type { LunarDate } from './api'
 
 type Schemas = components['schemas']
 export type Gender = Schemas['Gender']
+export type LeapPolicy = Schemas['LeapPolicy']
 export type Birth = ({ date: string; lunarDate?: never } | { lunarDate: LunarDate; date?: never }) &
-  Pick<Schemas['ChartBirth'], 'time' | 'gender'>
+  Pick<Schemas['ChartBirth'], 'time' | 'gender' | 'leapPolicy'>
 export type Star = Schemas['NatalStar']
 export type Boundary = Schemas['Boundary']
 export type NatalChart = Schemas['NatalChart']

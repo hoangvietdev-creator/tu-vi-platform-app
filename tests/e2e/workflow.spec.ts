@@ -27,14 +27,14 @@ test('converts the selected leap lunar month back to Gregorian', async ({ page }
   await page.getByLabel('Năm', { exact: true }).fill('2023')
   await page.getByLabel('Tháng', { exact: true }).fill('2')
   await page.getByLabel('Ngày', { exact: true }).fill('1')
-  await page.getByLabel('Tháng nhuận').check()
+  await page.getByLabel('Tháng nhuận', { exact: true }).check()
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await expect(page.locator('.chart-center')).toContainText('22/03/2023')
 })
 
 test('searches exact lunar conditions including regular and leap month', async ({ page }) => {
   await page.goto('/truy-xuat')
-  await page.getByLabel('Từ ngày').fill('2023-01-01')
+  await page.getByLabel('Từ ngày', { exact: true }).fill('2023-01-01')
   await page.getByLabel('Đến ngày').fill('2023-12-31')
   await page.getByLabel('Ngày âm', { exact: true }).fill('1')
   await page.getByLabel('Tháng âm', { exact: true }).fill('2')

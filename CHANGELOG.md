@@ -10,3 +10,5 @@
 - Aligned the default birth workspace and responsive navigation with the supplied desktop and compact demo references. Added branch-grid, theme and real calendar form checks.
 - Extended the verified Vietnamese civil calendar to 1990 and added the versioned natal reference chart, chart and weight reverse search, Four Pillars, Cân Xương and transit layers.
 - Added user-defined chart scoring, local chart library, comparison, candidate opt-in and chart exports.
+- Added whole-query streaming CSV, exact lightweight chart search with fallback, and two explicit leap-month conventions.
+- Added server-side verification, protected operator controls and PostgreSQL-backed Testering schedules and run history.

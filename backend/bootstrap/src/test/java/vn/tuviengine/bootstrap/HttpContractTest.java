@@ -72,6 +72,38 @@ class HttpContractTest {
     }
 
     @Test
+    void exportsWholeCalendarQueryDespitePageLimitAndCursor() throws Exception {
+        var result = http.perform(post("/api/v1/calendar/search/export")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("query", """
+                            {"from":"2025-01-01","through":"2025-04-30","after":"2025-03-01","limit":1}
+                            """))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", "attachment; filename=\"tuvi-lich.csv\""))
+                .andReturn();
+        var csv = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(csv.lines()).hasSize(121);
+        org.assertj.core.api.Assertions.assertThat(csv).contains("2025-01-01", "2025-04-30");
+    }
+
+    @Test
+    void exportsNatalRatHourAsTwoWindowsAndRejectsInvalidFilters() throws Exception {
+        var result = http.perform(post("/api/v1/charts/search/export")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("query", """
+                            {"from":"2025-01-29","through":"2025-01-29","hourBranch":0,"gender":"MALE","mode":"ALL",
+                             "conditions":[],"weight":{"accepted":[34]}}
+                            """))
+                .andExpect(status().isOk()).andReturn();
+        var csv = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        org.assertj.core.api.Assertions.assertThat(csv.lines()).hasSize(3);
+        org.assertj.core.api.Assertions.assertThat(csv).contains("2025-01-29T00:00+07:00", "2025-01-29T23:00+07:00");
+        http.perform(post("/api/v1/charts/search/export")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("query", "{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void protectsTesteringAndItsAssets() throws Exception {
         for (String route : new String[]{"/api/testering", "/api/testering/index.html",
                 "/api/testering/health", "/api/v1/internal/diagnostics/health"}) {

@@ -1,9 +1,11 @@
+import { SearchExport } from './SearchExport'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useLocation } from 'react-router'
 import { branches, dateLabel, firstDate, intervalLabel, lastDate, lunarLabel } from './api'
 import { Chart } from './Chart'
+import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { useWorkspace } from './workspace'
 import { chartRequest, genderLabel } from './natal'
 import type { Birth, ChartPage, ChartQuery, Condition, Cursor, Gender, Kind, Rules, ScoreResult, Star, Weighted } from './natal'
@@ -97,6 +99,7 @@ export function ChartSearchScreen() {
       from: String(data.get('from')), through: String(data.get('through')),
       hourBranch: hour ? Number(hour) : null, gender: gender === 'MALE' || gender === 'FEMALE' ? gender : null,
       mode: data.get('mode') === 'ANY' ? 'ANY' : 'ALL',
+      leapPolicy: readLeapPolicy(data),
       conditions: searchType === 'BONE' ? [] : newRows(count).map(index => readCondition(data, index)),
       weight: searchType === 'CHART' ? null : {
         min: data.get('minimum') ? Number(data.get('minimum')) : null,
@@ -113,7 +116,7 @@ export function ChartSearchScreen() {
 
   return <>
     <div className="page-heading"><h1>Truy xuất ngược lá số</h1>
-      <p>Tìm theo cung, tinh diệu, Tuần/Triệt và Trường Sinh. Miền truy xuất gồm các tháng âm lịch thường.</p>
+      <p>Tìm theo cung, tinh diệu, Tuần/Triệt và Trường Sinh. Có thể chọn quy ước cho tháng nhuận.</p>
       <NavLink to="/truy-xuat">Truy xuất theo lịch</NavLink>
     </div>
     {rules.isError && <p className="error" role="alert">{rules.error.message}</p>}
@@ -123,6 +126,7 @@ export function ChartSearchScreen() {
         <label>Đến ngày<input type="date" name="through" min={firstDate} max={lastDate} defaultValue={restored?.through ?? "2025-12-31"} required/></label>
         <label>Địa chi giờ<select name="hour" defaultValue={restored?.hourBranch ?? ""}><option value="">Tất cả</option>{branches.map((name, index) => <option value={index} key={name}>{name}</option>)}</select></label>
         <label>Giới tính<select name="gender" defaultValue={restored?.gender ?? ""}><option value="">Tất cả</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option></select></label>
+        <LeapPolicySelect defaultValue={restored?.leapPolicy}/>
         <label>Loại truy xuất<select value={searchType} onChange={event => { setSearchType(event.target.value); setActive(false) }}>
           <option value="CHART">Lá số</option><option value="BONE">Cân Xương</option><option value="COMBINED">Kết hợp</option>
         </select></label>
@@ -168,6 +172,7 @@ export function ChartSearchScreen() {
           <td><NavLink to="/" state={{ birth: { date: cursor.date, time: '', gender: cursor.gender } }}>Nhập giờ để lập</NavLink></td>
         </tr>)}</tbody></table></div> : <p>Không có kết quả phù hợp.</p>}
       <div className="pagination">
+        {filters && <SearchExport query={filters} family="charts"/>}
         <button className="secondary-button" disabled={!filters || request.isFetching} onClick={() => {
           if (filters) setFeedback(saveNatalSearch(filters) ? 'Đã lưu truy vấn trên trình duyệt.' : 'Không lưu được truy vấn.')
         }}>Lưu truy vấn</button>
@@ -207,7 +212,7 @@ export function ScoringScreen() {
     const input: Birth = birth?.lunarDate
       ? { lunarDate: birth.lunarDate, time: String(data.get('time')), gender: String(data.get('gender')) as Gender }
       : { date: String(data.get('date')), time: String(data.get('time')), gender: String(data.get('gender')) as Gender }
-    submitScore.mutate({ birth: input, criteria })
+    submitScore.mutate({ birth: { ...input, leapPolicy: readLeapPolicy(data) }, criteria })
   }
 
   return <>
@@ -223,6 +228,7 @@ export function ScoringScreen() {
           <option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option>
         </select></label>
       </div>
+      <LeapPolicySelect defaultValue={birth?.leapPolicy}/>
       {newRows(count).map(index => <ConditionFields key={index} index={index} rules={rules.data!} weighted/>)}
       <div className="chart-actions">
         <button className="secondary-button" type="button" disabled={count >= 24} onClick={() => setCount(count + 1)}>Thêm tiêu chí</button>

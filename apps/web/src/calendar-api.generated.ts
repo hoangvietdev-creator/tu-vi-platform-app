@@ -180,6 +180,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/calendar/search/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calendarSearchCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/search/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["chartsSearchCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -253,6 +285,8 @@ export interface components {
         };
         /** @enum {string} */
         Gender: "MALE" | "FEMALE";
+        /** @enum {string} */
+        LeapPolicy: "EXCLUDE" | "REPEAT_MONTH" | "SPLIT_AFTER_15";
         ChartBirth: {
             /** Format: date */
             date?: string;
@@ -260,12 +294,14 @@ export interface components {
             /** @example 12:30 */
             time: string;
             gender: components["schemas"]["Gender"];
+            leapPolicy?: components["schemas"]["LeapPolicy"];
         } & (unknown | unknown);
         NatalResult: {
             ruleVersion: string;
             policyVersion: string;
             day: components["schemas"]["CalendarDay"];
             interval: components["schemas"]["BirthInterval"];
+            leapPolicy: components["schemas"]["LeapPolicy"];
             chart: components["schemas"]["NatalChart"] | null;
         };
         NatalChart: {
@@ -275,6 +311,7 @@ export interface components {
             bureau: number;
             bureauName: string;
             napAm: string;
+            effectiveMonth: number;
             tuan: components["schemas"]["Boundary"];
             triet: components["schemas"]["Boundary"];
             palaces: components["schemas"]["Palace"][];
@@ -325,6 +362,7 @@ export interface components {
             gender?: "MALE" | "FEMALE" | null;
             /** @enum {unknown} */
             mode: "ALL" | "ANY";
+            leapPolicy?: components["schemas"]["LeapPolicy"];
             conditions: components["schemas"]["ChartCondition"][];
             /** @description Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present. */
             weight?: {
@@ -345,8 +383,8 @@ export interface components {
         NatalPage: {
             ruleVersion: string;
             policyVersion: string;
-            /** @constant */
-            domain: "REGULAR_LUNAR_MONTHS";
+            /** @enum {unknown} */
+            domain: "REGULAR_LUNAR_MONTHS" | "LUNAR_MONTHS_REPEAT_MONTH" | "LUNAR_MONTHS_SPLIT_AFTER_15";
             matches: {
                 cursor: components["schemas"]["NatalCursor"];
                 lunarDate: components["schemas"]["LunarDate"];
@@ -424,6 +462,7 @@ export interface components {
             day: number;
             hour: number;
             totalChi: number;
+            repeatLeapMonth: boolean;
         };
     };
     responses: {
@@ -599,7 +638,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Natal chart and civil calendar data. Chart is null for unsupported leap months. */
+            /** @description Natal chart and civil calendar data. Chart is null if the default policy excludes the leap month. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -624,7 +663,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Exhaustive paginated matches within regular lunar months */
+            /** @description Exhaustive paginated matches under the requested lunar month policy */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -728,7 +767,17 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["GregorianDateTime"];
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    /** @example 12:30 */
+                    time: string;
+                    repeatLeapMonth?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Four weights and total in integer chỉ */
             200: {
@@ -740,6 +789,76 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidInput"];
+        };
+    };
+    calendarSearchCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @description JSON body from the corresponding search endpoint. Pagination fields are ignored. */
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Streamed UTF-8 CSV for the complete search */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            /** @description Export capacity is busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    chartsSearchCsv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/x-www-form-urlencoded": {
+                    /** @description JSON body from the corresponding search endpoint. Pagination fields are ignored. */
+                    query: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Streamed UTF-8 CSV for the complete search */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            /** @description Export capacity is busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
 }

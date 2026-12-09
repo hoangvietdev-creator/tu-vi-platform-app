@@ -55,6 +55,27 @@ class NatalEngineTest {
         assertThat(result.chart()).isNull();
     }
 
+    @Test
+    void supportsBothExplicitLeapConventionsAgainstIztro() {
+        var hour = LocalTime.NOON;
+        var day15 = new VietnameseCalendar().toSolar(new VietnameseCalendar.LunarDate(2023, 2, 15, true));
+        var repeat = engine.calculate(day15.plusDays(1), hour, NatalEngine.Gender.MALE, NatalEngine.LeapPolicy.REPEAT_MONTH);
+        var earlier = engine.calculate(day15, hour, NatalEngine.Gender.MALE, NatalEngine.LeapPolicy.SPLIT_AFTER_15);
+        var split = engine.calculate(day15.plusDays(1), hour, NatalEngine.Gender.MALE, NatalEngine.LeapPolicy.SPLIT_AFTER_15);
+        assertThat(earlier.chart().effectiveMonth()).isEqualTo(2);
+        assertThat(earlier.chart().lifeBranch()).isEqualTo(9);
+        assertThat(repeat.chart().lifeBranch()).isEqualTo(9);
+        assertThat(repeat.chart().bodyBranch()).isEqualTo(9);
+        assertThat(repeat.chart().bureau()).isEqualTo(3);
+        assertThat(split.chart().effectiveMonth()).isEqualTo(3);
+        assertThat(split.chart().lifeBranch()).isEqualTo(10);
+        assertThat(split.chart().bodyBranch()).isEqualTo(10);
+        assertThat(split.chart().bureau()).isEqualTo(2);
+        for (var result : java.util.List.of(repeat, split)) {
+            assertThat(result.chart().palaces().get(9).stars()).extracting(NatalEngine.Star::name).contains("Tử Vi");
+        }
+    }
+
     private static String boundary(NatalEngine.Boundary pair) {
         return Math.min(pair.firstBranch(), pair.secondBranch()) + ":" + Math.max(pair.firstBranch(), pair.secondBranch());
     }

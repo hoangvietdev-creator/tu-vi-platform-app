@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useState } from 'react'
+import { Verification } from './Verification'
 import './style.css'
 
 interface Snapshot {
@@ -11,7 +12,7 @@ interface Snapshot {
   liveThreads: number | null
 }
 
-function Testering() {
+function SystemHealth() {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -39,9 +40,7 @@ function Testering() {
     ['Luồng JVM', snapshot?.liveThreads, '', 1],
   ] as const
 
-  return <>
-    <header><a href="/api/testering">TuVi Testering</a><a href="/api/testering/health" aria-current="page">Giám sát hệ thống</a></header>
-    <main>
+  return <main>
       <div className="heading"><div><h1>Giám sát hệ thống</h1><p>Chỉ số Spring Boot Actuator và Micrometer.</p></div>
         <button onClick={() => setRefresh(refresh + 1)}>Làm mới</button></div>
       {error && <p role="alert">{error}</p>}
@@ -54,7 +53,18 @@ function Testering() {
           <h2>{label}</h2><p>{value == null ? 'Chưa có dữ liệu' : `${(value * multiplier).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${unit}`}</p>
         </article>)}
       </section>
-    </main>
+  </main>
+}
+
+function Testering() {
+  const checks = window.location.pathname === '/api/testering/checks'
+  return <>
+    <header>
+      <a href="/api/testering">TuVi Testering</a>
+      <a href="/api/testering/health" aria-current={!checks ? 'page' : undefined}>Giám sát hệ thống</a>
+      <a href="/api/testering/checks" aria-current={checks ? 'page' : undefined}>Kiểm thử tự động</a>
+    </header>
+    {checks ? <Verification/> : <SystemHealth/>}
   </>
 }
 

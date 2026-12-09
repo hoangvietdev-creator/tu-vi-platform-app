@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-q
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarSearchScreen } from './search'
+import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { Chart } from './Chart'
 import { Compass, Icon } from './icons'
 import { normalizeName, starGroups } from './catalog'
@@ -163,7 +164,7 @@ function LookupScreen({ themeName, restore }: {
     const selected = read('gender')
     const gender = selected === 'MALE' || selected === 'FEMALE' ? selected as Gender : null
     const input = mode === 'solar' ? { date } : { lunarDate: lunar }
-    const birth = time && gender ? { ...input, time, gender } : null
+    const birth = time && gender ? { ...input, time, gender, leapPolicy: readLeapPolicy(data) } : null
     lookup.mutate({ endpoint: mode === 'solar' ? 'lookup' : 'solar', body: { ...input, time: time || null },
       birth, name: read('name'), forecastYear: read('forecastYear') })
   }
@@ -201,6 +202,7 @@ function LookupScreen({ themeName, restore }: {
           </select></label>
           {mode === 'lunar' && <label className="check-label"><input type="checkbox" checked={lunar.leap}
             onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/>Tháng nhuận</label>}
+          <LeapPolicySelect defaultValue={restore?.birth?.leapPolicy}/>
           <label>Năm xem<input name="forecastYear" defaultValue={restore?.forecastYear} type="number" min="1" max="9999"/></label>
         </div>
       </details>
@@ -211,8 +213,9 @@ function LookupScreen({ themeName, restore }: {
     {lookup.isError && <p className="error chart-note" role="alert">{lookup.error.message}</p>}
     <p className="chart-note" role="status">
       {output?.chart ? `Bộ quy tắc ${output.ruleVersion}. ` : output?.birth && output.result.day.lunarDate.leap
-        ? 'Đã tra lịch. Quy ước an sao tháng nhuận đang chờ xác minh. '
+        ? 'Đã tra lịch. Chọn quy ước tháng nhuận trong Thông tin bổ sung để lập lá số. '
         : 'Nhập giờ sinh và giới tính để an cung, an sao. '}
+      {output?.chart && output.result.day.lunarDate.leap && `Tháng dùng để an sao: ${output.chart.effectiveMonth}. `}
       {saved}
     </p>
     {output?.chart && output.birth && <div className="chart-actions">
@@ -260,7 +263,7 @@ function Sources() {
         <li><a href="https://www.npmjs.com/package/lunar-javascript/v/1.7.7">lunar-javascript 1.7.7</a> · tiết khí và Bát Tự</li>
         <li><a href="https://www.npmjs.com/package/dsh-metaphysics/v/0.90.4">dsh-metaphysics 0.90.4</a> · bảng Cân Xương</li>
       </ul>
-      <p>Bản hiện tại dùng hồ sơ quy tắc vi-natal-reference để an cung và an sao. Sao lưu có phiên bản riêng. Các quy ước an sao tháng nhuận chưa được phát hành. Tử Vi là một hệ thống truyền thống và không phải dự báo được kiểm chứng khoa học.</p>
+      <p>Bản hiện tại dùng hồ sơ quy tắc vi-natal-reference để an cung và an sao. Sao lưu có phiên bản riêng. Bạn có thể chọn quy ước tháng nhuận trong biểu mẫu. Tử Vi là một hệ thống truyền thống và không phải dự báo được kiểm chứng khoa học.</p>
     </section>
   </>
 }

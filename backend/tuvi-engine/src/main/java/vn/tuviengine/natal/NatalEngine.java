@@ -35,20 +35,30 @@ public final class NatalEngine {
     }
 
     public Result calculate(LocalDate solar, LocalTime time, Gender gender) {
+        return calculate(solar, time, gender, LeapPolicy.EXCLUDE);
+    }
+
+    public Result calculate(LocalDate solar, LocalTime time, Gender gender, LeapPolicy policy) {
         var day = calendar.lookup(solar);
         var interval = calendar.intervalAt(day, time);
+        int hour = interval.hourCanChi().branch();
         return new Result(VERSION, VietnameseCalendar.POLICY, day, interval,
-                day.lunarDate().leap() ? null : place(day, interval.hourCanChi().branch(), gender));
+                day.lunarDate().leap() && policy == LeapPolicy.EXCLUDE ? null : place(day, hour, gender, layout(day, hour, gender, policy)),
+                policy);
     }
 
     public Chart place(VietnameseCalendar.Day day, int hourBranch, Gender gender) {
-        if (day.lunarDate().leap()) {
+        return place(day, hourBranch, gender, layout(day, hourBranch, gender, LeapPolicy.EXCLUDE));
+    }
+
+    Layout layout(VietnameseCalendar.Day day, int hourBranch, Gender gender, LeapPolicy policy) {
+        if (day.lunarDate().leap() && policy == LeapPolicy.EXCLUDE) {
             throw new IllegalArgumentException("Quy ước an sao tháng nhuận chưa được xác minh.");
         }
         if (hourBranch < 0 || hourBranch > 11 || gender == null) {
             throw new IllegalArgumentException("Cần địa chi giờ sinh và giới tính hợp lệ.");
         }
-        int month = day.lunarDate().month();
+        int month = policy.month(day.lunarDate());
         int stem = day.yearCanChi().stem();
         int yearBranch = day.yearCanChi().branch();
         int monthBase = month + 1;
@@ -60,17 +70,28 @@ public final class NatalEngine {
         int sinhStart = LIFE_STAGE_START[bureau - 2];
         int tuan = branch(yearBranch - stem + 10);
         int triet = 8 - 2 * (stem % 5);
-        var placements = NatalStars.place(day.lunarDate().day(), month, stem, yearBranch, hourBranch,
-                life, body, bureau, direction);
+        return new Layout(life, body, bureau, direction, sinhStart, tuan, triet, month);
+    }
+
+    Chart place(VietnameseCalendar.Day day, int hourBranch, Gender gender, Layout layout) {
+        int stem = day.yearCanChi().stem();
+        int yearBranch = day.yearCanChi().branch();
+        var placements = NatalStars.place(day.lunarDate().day(), layout.month(), stem, yearBranch, hourBranch,
+                layout.life(), layout.body(), layout.bureau(), layout.direction());
         var palaces = new ArrayList<Palace>(12);
         for (int i = 0; i < 12; i++) {
-            palaces.add(new Palace(i, branch(i - life), i == body,
-                    LIFE_STAGES[branch((i - sinhStart) * direction)],
-                    bureau + branch((i - life) * direction) * 10, placements.get(i)));
+            palaces.add(new Palace(i, branch(i - layout.life()), i == layout.body(),
+                    layout.lifeStage(i), layout.bureau() + branch((i - layout.life()) * layout.direction()) * 10,
+                    placements.get(i)));
         }
-        return new Chart(gender, life, body, bureau, BUREAUS[bureau - 2],
+        return new Chart(gender, layout.life(), layout.body(), layout.bureau(), BUREAUS[layout.bureau() - 2],
                 NAP_AM[stemBranchIndex(stem, yearBranch) / 2],
-                new Boundary(tuan, branch(tuan + 1)), new Boundary(triet, triet + 1), List.copyOf(palaces));
+                new Boundary(layout.tuan(), branch(layout.tuan() + 1)),
+                new Boundary(layout.triet(), layout.triet() + 1), List.copyOf(palaces), layout.month());
+    }
+
+    record Layout(int life, int body, int bureau, int direction, int sinhStart, int tuan, int triet, int month) {
+        String lifeStage(int palaceBranch) { return LIFE_STAGES[branch((palaceBranch - sinhStart) * direction)]; }
     }
 
     public static List<String> lifeStages() { return List.of(LIFE_STAGES); }
@@ -87,11 +108,20 @@ public final class NatalEngine {
 
     public enum Gender { MALE, FEMALE }
 
+    public enum LeapPolicy {
+        EXCLUDE, REPEAT_MONTH, SPLIT_AFTER_15;
+
+        int month(VietnameseCalendar.LunarDate date) {
+            if (date.leap() && this == SPLIT_AFTER_15 && date.day() > 15) return date.month() % 12 + 1;
+            return date.month();
+        }
+    }
+
     public record Boundary(int firstBranch, int secondBranch) {}
     public record Star(String name, String group, String dignity, Integer polarity, String transforms) {}
     public record Palace(int branch, int palaceIndex, boolean body, String lifeStage, int decadeStart, List<Star> stars) {}
     public record Chart(Gender gender, int lifeBranch, int bodyBranch, int bureau, String bureauName, String napAm,
-                        Boundary tuan, Boundary triet, List<Palace> palaces) {}
+                        Boundary tuan, Boundary triet, List<Palace> palaces, int effectiveMonth) {}
     public record Result(String ruleVersion, String policyVersion, VietnameseCalendar.Day day,
-                         VietnameseCalendar.BirthInterval interval, Chart chart) {}
+                         VietnameseCalendar.BirthInterval interval, Chart chart, LeapPolicy leapPolicy) {}
 }

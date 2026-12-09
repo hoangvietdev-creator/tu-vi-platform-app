@@ -18,7 +18,11 @@ public final class BoneWeightEngine {
     private BoneWeightEngine() {}
 
     public static Weights weigh(VietnameseCalendar.LunarDate date, int hourBranch) {
-        if (date.leap()) throw new IllegalArgumentException("Quy ước Cân Xương cho tháng nhuận chưa được xác minh.");
+        return weigh(date, hourBranch, false);
+    }
+
+    public static Weights weigh(VietnameseCalendar.LunarDate date, int hourBranch, boolean repeatLeapMonth) {
+        if (date.leap() && !repeatLeapMonth) throw new IllegalArgumentException("Quy ước Cân Xương cho tháng nhuận chưa được xác minh.");
         if (date.month() < 1 || date.month() > 12 || date.day() < 1 || date.day() > 30
                 || hourBranch < 0 || hourBranch >= HOURS.length) {
             throw new IllegalArgumentException("Ngày âm hoặc giờ Cân Xương không hợp lệ.");
@@ -27,8 +31,8 @@ public final class BoneWeightEngine {
         int month = MONTHS[date.month() - 1];
         int day = DAYS[date.day() - 1];
         int hour = HOURS[hourBranch];
-        return new Weights(VERSION, year, month, day, hour, year + month + day + hour);
+        return new Weights(VERSION, year, month, day, hour, year + month + day + hour, repeatLeapMonth);
     }
 
-    public record Weights(String ruleVersion, int year, int month, int day, int hour, int totalChi) {}
+    public record Weights(String ruleVersion, int year, int month, int day, int hour, int totalChi, boolean repeatLeapMonth) {}
 }

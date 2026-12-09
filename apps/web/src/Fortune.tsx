@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useLocation } from 'react-router'
 import { branches, firstDate, lastDate, lunarLabel } from './api'
+import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { Chart } from './Chart'
 import { chartRequest, palaceNames } from './natal'
 import type { Birth, FortuneView, Gender } from './natal'
@@ -23,7 +24,7 @@ export function FortuneScreen() {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
     const date = birth?.lunarDate ? { lunarDate: birth.lunarDate } : { date: String(fields.get('date')) }
-    request.mutate({ birth: { ...date, time: String(fields.get('time')), gender: String(fields.get('gender')) as Gender },
+    request.mutate({ birth: { ...date, time: String(fields.get('time')), gender: String(fields.get('gender')) as Gender, leapPolicy: readLeapPolicy(fields) },
       year: Number(fields.get('year')), month: Number(fields.get('month')) })
   }
 
@@ -36,6 +37,7 @@ export function FortuneScreen() {
         <label>Giờ sinh<input name="time" type="time" defaultValue={birth?.time} required/></label>
         <label>Giới tính<select name="gender" required defaultValue={birth?.gender ?? ''}>
           <option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option></select></label>
+        <LeapPolicySelect defaultValue={birth?.leapPolicy}/>
         <label>Năm âm lịch xem<input name="year" type="number" min="1989" max="2049"
           defaultValue={restored?.forecastYear || Math.min(2049, new Date().getFullYear())} required/></label>
         <label>Tháng âm lịch xem<input name="month" type="number" min="1" max="12" defaultValue={1} required/></label>

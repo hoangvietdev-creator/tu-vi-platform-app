@@ -18,7 +18,7 @@ import java.time.Instant;
 @Controller
 @RequestMapping("/api/testering")
 class TesteringRoutes {
-    @GetMapping({"", "/", "/health"})
+    @GetMapping({"", "/", "/health", "/checks"})
     String home() { return "forward:/api/testering/index.html"; }
 
     @Configuration(proxyBeanMethods = false)

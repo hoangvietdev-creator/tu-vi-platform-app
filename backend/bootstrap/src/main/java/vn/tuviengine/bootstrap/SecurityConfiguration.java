@@ -14,6 +14,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
@@ -21,14 +22,17 @@ class SecurityConfiguration {
     @Bean
     SecurityFilterChain access(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.POST, "/api/v1/internal/diagnostics/checks/**").hasAuthority("TEST_OPERATOR")
+                        .requestMatchers("/api/v1/internal/diagnostics/checks/csrf").hasAuthority("TEST_OPERATOR")
                         .requestMatchers("/api/testering", "/api/testering/**", "/api/v1/internal/diagnostics/**")
                         .hasAuthority("OBSERVABILITY_VIEWER")
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/calendar/policy", "/api/v1/charts/rules").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/calendar/lookup", "/api/v1/calendar/solar",
-                                "/api/v1/calendar/search", "/api/v1/charts/natal", "/api/v1/charts/search",
+                                "/api/v1/calendar/search", "/api/v1/calendar/search/export", "/api/v1/charts/natal",
+                                "/api/v1/charts/search", "/api/v1/charts/search/export",
                                 "/api/v1/charts/score", "/api/v1/charts/fortune", "/api/v1/bazi", "/api/v1/bone-weight").permitAll()
                         .anyRequest().denyAll())
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/v1/calendar/**", "/api/v1/charts/**", "/api/v1/bazi", "/api/v1/bone-weight"))
+                .csrf(csrf -> csrf.csrfTokenRepository(new CookieCsrfTokenRepository()).ignoringRequestMatchers("/api/v1/calendar/**", "/api/v1/charts/**", "/api/v1/bazi", "/api/v1/bone-weight"))
                 .sessionManagement(sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .httpBasic(Customizer.withDefaults())
                 .build();
@@ -49,6 +53,6 @@ class SecurityConfiguration {
         }
         String encoded = "{bcrypt}" + new BCryptPasswordEncoder(12).encode(password);
         return new InMemoryUserDetailsManager(User.withUsername("engineer").password(encoded)
-                .authorities("OBSERVABILITY_VIEWER").build());
+                .authorities("OBSERVABILITY_VIEWER", "TEST_OPERATOR").build());
     }
 }

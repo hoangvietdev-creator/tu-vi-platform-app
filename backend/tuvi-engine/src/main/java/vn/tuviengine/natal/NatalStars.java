@@ -60,12 +60,9 @@ final class NatalStars {
     static List<List<NatalEngine.Star>> place(int day, int month, int stem, int yearBranch,
                                                int hour, int life, int body, int bureau, int direction) {
         var stars = new NatalStars();
-        int quotient = (day + bureau - 1) / bureau;
-        int rest = quotient * bureau - day;
-        int ziWei = branch(2 + quotient - 1 + (rest % 2 == 0 ? rest : -rest));
-        int tianFu = branch(4 - ziWei);
+        int ziWei = ziWei(day, bureau);
         for (int i = 0; i < MAJOR.length; i++) {
-            int branch = branch((i < 6 ? ziWei : tianFu) + MAJOR_OFFSETS[i]);
+            int branch = majorBranch(ziWei, i);
             stars.add(branch, MAJOR[i], "major", MAJOR_DIGNITY[i].charAt(branch), MAJOR_POLARITY[i], null);
         }
 
@@ -143,6 +140,35 @@ final class NatalStars {
             stars.add(branch, TRANSFORMATIONS[i], "tu-hoa", dignity, null, target);
         }
         return stars.positions.stream().map(List::copyOf).toList();
+    }
+
+    static int majorIndex(String name) {
+        for (int i = 0; i < MAJOR.length; i++) {
+            if (MAJOR[i].equals(name)) return i;
+        }
+        return -1;
+    }
+
+    static int ziWei(int day, int bureau) {
+        int quotient = (day + bureau - 1) / bureau;
+        int rest = quotient * bureau - day;
+        return branch(quotient + 1 + (rest % 2 == 0 ? rest : -rest));
+    }
+
+    static int majorBranch(int ziWei, int index) {
+        return branch((index < 6 ? ziWei : branch(4 - ziWei)) + MAJOR_OFFSETS[index]);
+    }
+
+    static boolean majorMatches(int ziWei, int index, int branch, String dignity) {
+        return majorBranch(ziWei, index) == branch && (dignity == null
+                || MAJOR_DIGNITY[index].charAt(branch) == dignity.charAt(0));
+    }
+
+    static boolean emptyMajor(int ziWei, int branch) {
+        for (int i = 0; i < MAJOR.length; i++) {
+            if (majorBranch(ziWei, i) == branch) return false;
+        }
+        return true;
     }
 
     private void auxiliary(int branch, String name) { add(branch, name, "auxiliary"); }

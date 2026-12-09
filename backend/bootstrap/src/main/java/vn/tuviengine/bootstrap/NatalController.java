@@ -1,5 +1,7 @@
 package vn.tuviengine.bootstrap;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.CacheControl;
@@ -12,6 +14,7 @@ import vn.tuviengine.natal.NatalAnalysis;
 import vn.tuviengine.natal.FortuneEngine;
 import vn.tuviengine.natal.NatalEngine;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -23,10 +26,12 @@ class NatalController {
     private final VietnameseCalendar calendar;
     private final NatalEngine engine;
     private final NatalAnalysis analysis;
+    private final ObjectMapper mapper;
     private final Semaphore searchSlots = new Semaphore(2);
 
-    NatalController(VietnameseCalendar calendar) {
+    NatalController(VietnameseCalendar calendar, ObjectMapper mapper) {
         this.calendar = calendar;
+        this.mapper = mapper;
         this.engine = new NatalEngine(calendar);
         this.analysis = new NatalAnalysis(calendar, engine);
     }
@@ -48,12 +53,46 @@ class NatalController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Đang có truy xuất khác. Vui lòng thử lại.");
         }
         try {
-            return noStore(analysis.search(new NatalAnalysis.Query(input.from(), input.through(),
-                    input.hourBranch(), input.gender(), input.mode(), input.conditions(), input.weight(), input.after(),
-                    input.limit() == null ? 25 : input.limit())));
+            return noStore(find(input, input.after(), input.limit() == null ? 25 : input.limit()));
         } finally {
             searchSlots.release();
         }
+    }
+
+    @PostMapping(value = "/search/export", consumes = "application/x-www-form-urlencoded")
+    void export(@RequestParam("query") String query, HttpServletResponse response) throws IOException {
+        var input = SearchCsv.readQuery(query, mapper, Search.class);
+        if (!searchSlots.tryAcquire()) {
+            response.sendError(429, "Các lượt truy xuất đang bận.");
+            return;
+        }
+        try {
+            var page = find(input, null, 100);
+            var writer = SearchCsv.open(response, "tuvi-truy-xuat.csv", "Ngày dương", "Ngày âm", "Giới tính",
+                    "Can Chi giờ", "Bắt đầu", "Kết thúc (loại trừ)", "Mệnh", "Thân", "Cân lượng (chỉ)",
+                    "Bộ quy tắc", "Chính sách lịch", "Miền truy xuất");
+            while (true) {
+                for (var match : page.matches()) {
+                    for (var interval : match.intervals()) {
+                        SearchCsv.row(writer, match.cursor().date(), SearchCsv.lunar(match.lunarDate()),
+                                match.cursor().gender() == NatalEngine.Gender.MALE ? "Nam" : "Nữ",
+                                interval.hourCanChi().label(), interval.startInclusive(), interval.endExclusive(),
+                                VietnameseCalendar.BRANCHES.get(match.menh()), VietnameseCalendar.BRANCHES.get(match.than()),
+                                match.weight(), page.ruleVersion(), page.policyVersion(), page.domain());
+                    }
+                }
+                if (writer.checkError() || page.nextAfter() == null) return;
+                page = find(input, page.nextAfter(), 100);
+            }
+        } finally {
+            searchSlots.release();
+        }
+    }
+
+    private NatalAnalysis.Page find(Search input, NatalAnalysis.Cursor after, int limit) {
+        if (input.from() == null || input.through() == null) throw new IllegalArgumentException("Cần nhập khoảng ngày.");
+        return analysis.search(new NatalAnalysis.Query(input.from(), input.through(), input.hourBranch(),
+                input.gender(), input.mode(), input.conditions(), input.weight(), after, limit, input.leapPolicy()));
     }
 
     @PostMapping("/score")
@@ -76,7 +115,8 @@ class NatalController {
             var lunar = input.lunarDate();
             date = calendar.toSolar(new VietnameseCalendar.LunarDate(lunar.year(), lunar.month(), lunar.day(), lunar.leap()));
         }
-        return engine.calculate(date, input.time(), input.gender());
+        return engine.calculate(date, input.time(), input.gender(),
+                input.leapPolicy() == null ? NatalEngine.LeapPolicy.EXCLUDE : input.leapPolicy());
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {
@@ -84,10 +124,10 @@ class NatalController {
     }
 
     record Birth(LocalDate date, @Valid CalendarController.LunarInput lunarDate,
-                 @NotNull LocalTime time, @NotNull NatalEngine.Gender gender) {}
+                 @NotNull LocalTime time, @NotNull NatalEngine.Gender gender, NatalEngine.LeapPolicy leapPolicy) {}
     record Search(@NotNull LocalDate from, @NotNull LocalDate through, Integer hourBranch, NatalEngine.Gender gender,
                   @NotNull NatalAnalysis.Mode mode, @NotNull List<NatalAnalysis.Condition> conditions,
-                  NatalAnalysis.WeightFilter weight, NatalAnalysis.Cursor after, Integer limit) {}
+                  NatalAnalysis.WeightFilter weight, NatalAnalysis.Cursor after, Integer limit, NatalEngine.LeapPolicy leapPolicy) {}
     record FortuneView(NatalEngine.Result natal, FortuneEngine.Result fortune) {}
     record Fortune(@Valid @NotNull Birth birth, @NotNull Integer year, @NotNull Integer month) {}
     record Score(@Valid @NotNull Birth birth, @NotNull List<NatalAnalysis.WeightedCondition> criteria) {}

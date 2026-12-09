@@ -37,7 +37,7 @@ public final class FortuneEngine {
                 .map(p -> new Decade(p.branch(), p.palaceIndex(), p.decadeStart(), p.decadeStart() + 9)).orElse(null);
         int smallDirection = chart.gender() == NatalEngine.Gender.MALE ? 1 : -1;
         int minor = branch(MINOR_START[birth.day().yearCanChi().branch() % 4] + (age - 1) * smallDirection);
-        int monthBranch = branch(yearBranch - birth.day().lunarDate().month() + birth.interval().hourCanChi().branch() + month);
+        int monthBranch = branch(yearBranch - chart.effectiveMonth() + birth.interval().hourCanChi().branch() + month);
         int monthStem = (2 * (stem % 5 + 1) + month - 1) % 10;
         return new Result(VERSION, birth.ruleVersion(), viewingYear, canChi, age, yearBranch, minor, decade,
                 month, monthBranch, layer(stem, yearBranch, "L.", true),

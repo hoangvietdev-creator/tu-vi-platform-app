@@ -22,21 +22,48 @@ class NatalAnalysisTest {
     void pagesThroughAllHourAndGenderKeysWithoutDroppingRatWindows() {
         var date = LocalDate.of(2025, 1, 29);
         var wanted = new Condition(null, 0, Kind.TRIET, null, null, false);
-        var first = analysis.search(new Query(date, date, null, null, Mode.ALL, List.of(wanted), null, null, 1));
+        var first = analysis.search(new Query(date, date, null, null, Mode.ALL, List.of(wanted), null, null, 1, null));
         var results = new ArrayList<>(first.matches());
         for (Cursor after = first.nextAfter(); after != null; ) {
-            var page = analysis.search(new Query(date, date, null, null, Mode.ALL, List.of(wanted), null, after, 1));
+            var page = analysis.search(new Query(date, date, null, null, Mode.ALL, List.of(wanted), null, after, 1, null));
             results.addAll(page.matches());
             after = page.nextAfter();
         }
         assertThat(results).hasSize(4);
         assertThat(results.stream().map(match -> match.cursor().hourBranch())).containsExactly(7, 7, 8, 8);
         var weight = new WeightFilter(null, null, List.of(34));
-        var weighted = analysis.search(new Query(date, date, 0, MALE, Mode.ALL, List.of(), weight, null, 25));
+        var weighted = analysis.search(new Query(date, date, 0, MALE, Mode.ALL, List.of(), weight, null, 25, null));
         assertThat(weighted.matches()).singleElement().satisfies(match -> {
             assertThat(match.weight()).isEqualTo(34);
             assertThat(match.intervals()).hasSize(2);
         });
+    }
+
+    @Test
+    void matchesAgainstDirectFullChartsWithAndOrNegationAndAuxiliaryFallback() {
+        var from = LocalDate.of(2025, 1, 29);
+        var through = from.plusDays(3);
+        var rules = List.of(new Condition(6, null, Kind.STAR, "Tử Vi", "M", false),
+                new Condition(null, 0, Kind.STAR, "Hồng Loan", null, false),
+                new Condition(6, null, Kind.TUAN, null, null, true));
+        for (Mode mode : Mode.values()) {
+            var expected = new ArrayList<Cursor>();
+            from.datesUntil(through.plusDays(1)).forEach(date -> {
+                var day = calendar.lookup(date);
+                for (int hour = 0; hour < 12; hour++) {
+                    for (var gender : NatalEngine.Gender.values()) {
+                        var chart = engine.place(day, hour, gender);
+                        if (mode == Mode.ALL ? rules.stream().allMatch(rule -> rule.matches(chart))
+                                : rules.stream().anyMatch(rule -> rule.matches(chart))) {
+                            expected.add(new Cursor(date, hour, gender));
+                        }
+                    }
+                }
+            });
+            var page = analysis.search(new Query(from, through, null, null, mode, rules, null, null, 100, null));
+            assertThat(page.matches()).extracting(Match::cursor).containsExactlyElementsOf(expected);
+            assertThat(page.nextAfter()).isNull();
+        }
     }
 
     @Test

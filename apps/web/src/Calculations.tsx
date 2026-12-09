@@ -5,7 +5,7 @@ import { firstDate, lastDate } from './api'
 
 import type { BaziResult, BoneResult } from './natal'
 
-type Input = { date: string; time: string }
+type Input = { date: string; time: string; repeatLeapMonth?: boolean }
 
 function useCalculation<T>(path: string) {
   return useMutation({
@@ -22,19 +22,20 @@ function useCalculation<T>(path: string) {
   })
 }
 
-function CalculationForm({ action, onSubmit, pending }: {
-  action: string; onSubmit: (values: Input) => void; pending: boolean
+function CalculationForm({ action, onSubmit, pending, bone }: {
+  action: string; onSubmit: (values: Input) => void; pending: boolean; bone?: boolean
 }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    onSubmit({ date: String(data.get('date')), time: String(data.get('time')) })
+    onSubmit({ date: String(data.get('date')), time: String(data.get('time')), ...(bone && { repeatLeapMonth: data.has('repeatLeapMonth') }) })
   }
   return <form className="panel search-panel" onSubmit={submit}>
     <div className="search-fields">
       <label>Ngày sinh dương lịch<input name="date" type="date" min={firstDate} max={lastDate} required/></label>
       <label>Giờ sinh<input name="time" type="time" required/></label>
     </div>
+    {bone && <label><input type="checkbox" name="repeatLeapMonth"/> Dùng cân lượng cùng số tháng khi là tháng nhuận</label>}
     <button type="submit" className="primary-button" disabled={pending}>{pending ? 'Đang tính…' : action}</button>
   </form>
 }
@@ -63,7 +64,7 @@ export function BoneWeightScreen() {
   return <>
     <div className="page-heading"><h1>Cân Xương</h1><p>Tính bốn thành phần theo bảng Cân Xương đã ghi nguồn. 1 lượng bằng 10 chỉ.</p>
       <NavLink to="/truy-xuat-la-so" state={{ onlyBone: true }}>Truy xuất theo cân lượng</NavLink></div>
-    <CalculationForm action="Tính cân lượng" onSubmit={calculation.mutate} pending={calculation.isPending}/>
+    <CalculationForm bone action="Tính cân lượng" onSubmit={calculation.mutate} pending={calculation.isPending}/>
     {calculation.error && <p className="error" role="alert">{calculation.error.message}</p>}
     {calculation.data && <section className="panel search-panel search-results">
       <h2>{Math.floor(calculation.data.totalChi / 10)} lượng {calculation.data.totalChi % 10} chỉ</h2>

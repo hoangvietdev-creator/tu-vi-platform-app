@@ -23,7 +23,7 @@ test('calculates the historical demo date and renders natal stars and boundaries
 
 test('retrieves exact chart conditions and both rat-hour intervals for weight search', async ({ page }) => {
   await page.goto('/truy-xuat-la-so')
-  await page.getByLabel('Từ ngày').fill('2025-01-29')
+  await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
   await page.getByLabel('Loại điều kiện').selectOption('TRIET')
   await page.getByRole('button', { name: 'Truy xuất lá số' }).click()
@@ -141,7 +141,7 @@ test('renders transit layers without changing the natal major stars', async ({ p
 
 test('replays chart search history and selects a branch from the grid', async ({ page }) => {
   await page.goto('/truy-xuat-la-so')
-  await page.getByLabel('Từ ngày').fill('2025-01-29')
+  await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
   await page.getByText('Chọn địa chi trên lá số', { exact: true }).click()
   await page.getByRole('button', { name: 'Ngọ', exact: true }).click()
@@ -152,7 +152,7 @@ test('replays chart search history and selects a branch from the grid', async ({
   await page.getByRole('button', { name: 'Lưu truy vấn' }).click()
   await page.getByRole('link', { name: 'Lịch sử truy xuất' }).click()
   await page.getByRole('link', { name: 'Mở lại lá số' }).click()
-  await expect(page.getByLabel('Từ ngày')).toHaveValue('2025-01-29')
+  await expect(page.getByLabel('Từ ngày', { exact: true })).toHaveValue('2025-01-29')
   await expect(page.getByLabel('Cung hoặc địa chi')).toHaveValue('b6')
   await expect(page.getByLabel('Loại điều kiện')).toHaveValue('TRIET')
   await expect(page.locator('tbody tr')).toHaveCount(24)

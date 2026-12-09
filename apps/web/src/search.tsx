@@ -1,3 +1,4 @@
+import { SearchExport } from './SearchExport'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { NavLink, useLocation } from 'react-router'
@@ -77,6 +78,7 @@ export function CalendarSearchScreen() {
         </table>
       </div>}
       <div className="pagination">
+        {filters && <SearchExport query={filters} family="calendar"/>}
         <button className="secondary-button" disabled={!filters} onClick={() => {
           if (filters) setFeedback(saveSearch(filters) ? 'Đã lưu truy vấn trên trình duyệt.' : 'Không lưu được truy vấn.')
         }}>Lưu truy vấn</button>

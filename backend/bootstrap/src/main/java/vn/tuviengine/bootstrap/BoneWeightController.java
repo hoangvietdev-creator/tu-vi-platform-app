@@ -22,8 +22,8 @@ class BoneWeightController {
     ResponseEntity<BoneWeightEngine.Weights> calculate(@Valid @RequestBody Query input) {
         var day = calendar.lookup(input.date());
         int hour = calendar.intervalAt(day, input.time()).hourCanChi().branch();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(BoneWeightEngine.weigh(day.lunarDate(), hour));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(BoneWeightEngine.weigh(day.lunarDate(), hour, input.repeatLeapMonth()));
     }
 
-    record Query(@NotNull LocalDate date, @NotNull LocalTime time) {}
+    record Query(@NotNull LocalDate date, @NotNull LocalTime time, boolean repeatLeapMonth) {}
 }

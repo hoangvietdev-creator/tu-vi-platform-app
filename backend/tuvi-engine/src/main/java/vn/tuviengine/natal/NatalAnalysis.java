@@ -2,6 +2,7 @@ package vn.tuviengine.natal;
 
 import vn.tuviengine.bone.BoneWeightEngine;
 import vn.tuviengine.calendar.VietnameseCalendar;
+import vn.tuviengine.natal.NatalEngine.LeapPolicy;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,13 +47,16 @@ public final class NatalAnalysis {
             throw invalid("Mốc phân trang không hợp lệ.");
         }
 
+        LeapPolicy policy = query.leapPolicy() == null ? LeapPolicy.EXCLUDE : query.leapPolicy();
+        String domain = policy == LeapPolicy.EXCLUDE ? SEARCH_SCOPE : "LUNAR_MONTHS_" + policy.name();
+        var compiled = query.conditions().stream().map(Compiled::new).toList();
         ArrayList<Match> matches = new ArrayList<>(query.limit());
         Cursor last = null;
         int excludedLeapDays = 0;
         LocalDate start = after == null ? query.from() : after.date();
         for (LocalDate date = start; !date.isAfter(query.through()); date = date.plusDays(1)) {
             var day = calendar.lookup(date);
-            if (day.lunarDate().leap()) {
+            if (day.lunarDate().leap() && policy == LeapPolicy.EXCLUDE) {
                 excludedLeapDays++;
                 continue;
             }
@@ -64,27 +68,56 @@ public final class NatalAnalysis {
                 if ((query.hourBranch() != null && hour != query.hourBranch())
                         || (query.gender() != null && gender != query.gender())) continue;
 
-                Integer weight = query.weight() == null ? null : BoneWeightEngine.weigh(day.lunarDate(), hour).totalChi();
+                Integer weight = query.weight() == null ? null : BoneWeightEngine.weigh(day.lunarDate(), hour, policy != LeapPolicy.EXCLUDE).totalChi();
                 if (weight != null && !query.weight().matches(weight)) continue;
-                if (!query.conditions().isEmpty() && !matches(query, engine.place(day, hour, gender))) continue;
+                if (!compiled.isEmpty() && !matches(day, hour, gender, query.mode(), compiled, policy)) continue;
                 if (matches.size() == query.limit()) {
-                    return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, SEARCH_SCOPE,
+                    return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, domain,
                             List.copyOf(matches), last, excludedLeapDays);
                 }
                 last = new Cursor(date, hour, gender);
-                int monthBase = day.lunarDate().month() + 1;
+                int monthBase = policy.month(day.lunarDate()) + 1;
                 matches.add(new Match(last, day.lunarDate(), calendar.intervals(day, hour),
                         NatalEngine.branch(monthBase - hour), NatalEngine.branch(monthBase + hour), weight));
             }
         }
-        return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, SEARCH_SCOPE,
+        return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, domain,
                 List.copyOf(matches), null, excludedLeapDays);
     }
 
-    private static boolean matches(Query query, NatalEngine.Chart chart) {
-        return query.mode() == Mode.ALL
-                ? query.conditions().stream().allMatch(c -> c.matches(chart))
-                : query.conditions().stream().anyMatch(c -> c.matches(chart));
+    private boolean matches(VietnameseCalendar.Day day, int hour, NatalEngine.Gender gender,
+                            Mode mode, List<Compiled> conditions, LeapPolicy policy) {
+        NatalEngine.Layout layout = engine.layout(day, hour, gender, policy);
+        int ziWei = NatalStars.ziWei(day.lunarDate().day(), layout.bureau());
+        boolean any = mode == Mode.ANY;
+        boolean needsStars = false;
+        for (Compiled compiled : conditions) {
+            Boolean match = compiled.fastMatch(layout, ziWei);
+            if (match == null) needsStars = true;
+            else if (match == any) return any;
+        }
+        if (!needsStars) return !any;
+        var chart = engine.place(day, hour, gender, layout);
+        return any ? conditions.stream().anyMatch(rule -> rule.condition().matches(chart))
+                : conditions.stream().allMatch(rule -> rule.condition().matches(chart));
+    }
+
+    private record Compiled(Condition condition, int majorIndex) {
+        Compiled(Condition condition) { this(condition, NatalStars.majorIndex(condition.value())); }
+
+        Boolean fastMatch(NatalEngine.Layout layout, int ziWei) {
+            var rule = condition;
+            int target = rule.branch() == null ? NatalEngine.branch(layout.life() + rule.palaceIndex()) : rule.branch();
+            Boolean matched = switch (rule.kind()) {
+                case STAR -> majorIndex < 0 ? null : NatalStars.majorMatches(ziWei, majorIndex, target, rule.dignity());
+                case EMPTY_MAJOR -> NatalStars.emptyMajor(ziWei, target);
+                case TUAN -> target == layout.tuan() || target == NatalEngine.branch(layout.tuan() + 1);
+                case TRIET -> target == layout.triet() || target == layout.triet() + 1;
+                case LIFE_STAGE -> layout.lifeStage(target).equals(rule.value());
+                case BODY -> target == layout.body();
+            };
+            return matched == null ? null : matched != rule.negate();
+        }
     }
 
     public Score score(NatalEngine.Chart chart, List<WeightedCondition> criteria) {
@@ -179,7 +212,7 @@ public final class NatalAnalysis {
 
     public record Cursor(LocalDate date, int hourBranch, NatalEngine.Gender gender) {}
     public record Query(LocalDate from, LocalDate through, Integer hourBranch, NatalEngine.Gender gender,
-                        Mode mode, List<Condition> conditions, WeightFilter weight, Cursor after, int limit) {}
+                        Mode mode, List<Condition> conditions, WeightFilter weight, Cursor after, int limit, LeapPolicy leapPolicy) {}
     public record Match(Cursor cursor, VietnameseCalendar.LunarDate lunarDate,
                         List<VietnameseCalendar.BirthInterval> intervals, int menh, int than, Integer weight) {}
     public record Page(String ruleVersion, String policyVersion, String domain, List<Match> matches,
