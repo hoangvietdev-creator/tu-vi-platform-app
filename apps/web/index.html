@@ -5,18 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#20443B" />
     <title>TuVi Engine 5.0 — Tam Hợp Phái</title>
-    <script>
-      try {
-        const root = document.documentElement
-        const colorTheme = localStorage.getItem('tuvi-theme')
-        if (
-          ['jade-gold', 'porcelain-blue', 'ink-wash', 'black-vermilion', 'antique-paper'].includes(colorTheme)
-        ) {
-          root.dataset.theme = colorTheme
-        }
-        root.dataset.luminance = localStorage.getItem('tuvi-luminance') === 'night' ? 'night' : 'day'
-      } catch {}
-    </script>
+    <script src="/appearance-init.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </head>
   <body>
