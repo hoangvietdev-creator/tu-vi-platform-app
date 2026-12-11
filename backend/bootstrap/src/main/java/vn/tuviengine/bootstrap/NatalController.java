@@ -92,7 +92,7 @@ class NatalController {
     private NatalAnalysis.Page find(Search input, NatalAnalysis.Cursor after, int limit) {
         if (input.from() == null || input.through() == null) throw new IllegalArgumentException("Cần nhập khoảng ngày.");
         return analysis.search(new NatalAnalysis.Query(input.from(), input.through(), input.hourBranch(),
-                input.gender(), input.mode(), input.conditions(), input.weight(), after, limit, input.leapPolicy()));
+                input.gender(), input.mode(), input.conditions(), input.weight(), after, limit, input.leapPolicy(), input.groups()));
     }
 
     @PostMapping("/score")
@@ -127,7 +127,7 @@ class NatalController {
                  @NotNull LocalTime time, @NotNull NatalEngine.Gender gender, NatalEngine.LeapPolicy leapPolicy) {}
     record Search(@NotNull LocalDate from, @NotNull LocalDate through, Integer hourBranch, NatalEngine.Gender gender,
                   @NotNull NatalAnalysis.Mode mode, @NotNull List<NatalAnalysis.Condition> conditions,
-                  NatalAnalysis.WeightFilter weight, NatalAnalysis.Cursor after, Integer limit, NatalEngine.LeapPolicy leapPolicy) {}
+                  NatalAnalysis.WeightFilter weight, NatalAnalysis.Cursor after, Integer limit, NatalEngine.LeapPolicy leapPolicy, List<List<Integer>> groups) {}
     record FortuneView(NatalEngine.Result natal, FortuneEngine.Result fortune) {}
     record Fortune(@Valid @NotNull Birth birth, @NotNull Integer year, @NotNull Integer month) {}
     record Score(@Valid @NotNull Birth birth, @NotNull List<NatalAnalysis.WeightedCondition> criteria) {}

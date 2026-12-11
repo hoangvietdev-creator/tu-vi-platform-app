@@ -7,19 +7,19 @@ import type { BaziResult, BoneResult } from './natal'
 
 type Input = { date: string; time: string; repeatLeapMonth?: boolean }
 
-function useCalculation<T>(path: string) {
-  return useMutation({
-    mutationFn: async (values: Input) => {
-      const response = await fetch('/api/v1/' + path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
-      })
-      if (!response.ok) {
-        const error = await response.json().catch(() => null)
-        throw new Error(error?.detail ?? 'Không tính được. Vui lòng thử lại.')
-      }
-      return await response.json() as T
-    },
+export async function calculate<T>(path: 'bazi' | 'bone-weight', values: Input, signal?: AbortSignal): Promise<T> {
+  const response = await fetch('/api/v1/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values), signal,
   })
+  if (!response.ok) {
+    const error = await response.json().catch(() => null)
+    throw new Error(error?.detail ?? 'Không tính được. Vui lòng thử lại.')
+  }
+  return await response.json() as T
+}
+
+function useCalculation<T>(path: 'bazi' | 'bone-weight') {
+  return useMutation({ mutationFn: (values: Input) => calculate<T>(path, values) })
 }
 
 function CalculationForm({ action, onSubmit, pending, bone }: {
@@ -46,16 +46,7 @@ export function BaziScreen() {
     <div className="page-heading"><h1>Bát Tự</h1><p>Tứ trụ theo tiết khí, giờ dân sự Việt Nam UTC+07:00.</p></div>
     <CalculationForm action="Tính Bát Tự" onSubmit={calculation.mutate} pending={calculation.isPending}/>
     {calculation.error && <p className="error" role="alert">{calculation.error.message}</p>}
-    {calculation.data && <section className="panel search-panel search-results">
-      <h2>Tứ trụ</h2><p>{calculation.data.solarTerm} · {calculation.data.ruleVersion}</p>
-      <div className="table-scroll"><table><thead><tr>
-        <th>Trụ</th><th>Can Chi</th><th>Ngũ hành Can / Chi</th><th>Âm dương Can</th><th>Thập thần</th><th>Tàng Can</th>
-      </tr></thead><tbody>{calculation.data.pillars.map(pillar =>
-        <tr key={pillar.name}><th scope="row">{pillar.name}</th><td>{pillar.stem} {pillar.branch}</td>
-          <td>{pillar.stemElement} / {pillar.branchElement}</td><td>{pillar.yang ? 'Dương' : 'Âm'}</td>
-          <td>{pillar.tenGod}</td><td>{pillar.hidden.map(item => `${item.stem} (${item.tenGod})`).join(' · ')}</td></tr>,
-      )}</tbody></table></div>
-    </section>}
+    {calculation.data && <BaziTable data={calculation.data}/>}
   </>
 }
 
@@ -66,11 +57,40 @@ export function BoneWeightScreen() {
       <NavLink to="/truy-xuat-la-so" state={{ onlyBone: true }}>Truy xuất theo cân lượng</NavLink></div>
     <CalculationForm bone action="Tính cân lượng" onSubmit={calculation.mutate} pending={calculation.isPending}/>
     {calculation.error && <p className="error" role="alert">{calculation.error.message}</p>}
-    {calculation.data && <section className="panel search-panel search-results">
-      <h2>{Math.floor(calculation.data.totalChi / 10)} lượng {calculation.data.totalChi % 10} chỉ</h2>
-      <p>{calculation.data.ruleVersion}</p>
-      <dl><dt>Năm</dt><dd>{calculation.data.year} chỉ</dd><dt>Tháng</dt><dd>{calculation.data.month} chỉ</dd>
-        <dt>Ngày</dt><dd>{calculation.data.day} chỉ</dd><dt>Giờ</dt><dd>{calculation.data.hour} chỉ</dd></dl>
-    </section>}
+    {calculation.data && <BoneWeightTable data={calculation.data}/>}
   </>
+}
+
+export function BaziTable({ data }: { data: BaziResult }) {
+  return <section className="panel search-panel search-results silk-panel">
+      <h2>Bát Tự · Tứ trụ</h2><p>{data.solarTerm}</p>
+      <div className="table-scroll"><table className="pillar-table"><thead><tr>
+        <th scope="col">Tứ trụ</th>
+        {data.pillars.map(pillar => <th scope="col" key={pillar.name}>{pillar.name}</th>)}
+      </tr></thead><tbody>
+        <tr><th scope="row">Can Chi</th>{data.pillars.map(pillar => <td key={pillar.name} className="pillar-symbols">
+          <strong data-phase={pillar.stemElement}>{pillar.stem}</strong>{' '}
+          <strong data-phase={pillar.branchElement}>{pillar.branch}</strong>
+        </td>)}</tr>
+        <tr><th scope="row">Ngũ hành Can / Chi</th>{data.pillars.map(pillar => <td key={pillar.name}>{pillar.stemElement} / {pillar.branchElement}</td>)}</tr>
+        <tr><th scope="row">Âm dương Can</th>{data.pillars.map(pillar => <td key={pillar.name}>{pillar.yang ? 'Dương' : 'Âm'}</td>)}</tr>
+        <tr><th scope="row">Thập thần</th>{data.pillars.map(pillar => <td key={pillar.name}>{pillar.tenGod}</td>)}</tr>
+        <tr><th scope="row">Tàng Can</th>{data.pillars.map(pillar => <td key={pillar.name}>
+          <ul>{pillar.hidden.map(item => <li key={item.stem}><strong data-phase={item.element}>{item.stem}</strong> · {item.tenGod}</li>)}</ul>
+        </td>)}</tr>
+      </tbody></table></div>
+    </section>
+}
+
+export function BoneWeightTable({ data }: { data: BoneResult }) {
+  return <section className="panel search-panel search-results silk-panel">
+      <h2>{Math.floor(data.totalChi / 10)} lượng {data.totalChi % 10} chỉ</h2>
+      <p>Cân Xương tính số</p>
+      <dl className="calculation-facts">
+        <div><dt>Năm</dt><dd>{data.year} chỉ</dd></div>
+        <div><dt>Tháng</dt><dd>{data.month} chỉ</dd></div>
+        <div><dt>Ngày</dt><dd>{data.day} chỉ</dd></div>
+        <div><dt>Giờ</dt><dd>{data.hour} chỉ</dd></div>
+      </dl>
+    </section>
 }

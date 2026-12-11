@@ -64,7 +64,7 @@ test('switches themes without resetting an active form and restores the selected
   await page.goto('/')
   await expect(page.getByRole('link', { name: /trang lập lá số/i })).toBeVisible()
   await page.getByRole('button', { name: 'Điều hướng' }).click()
-  await expect(page.getByRole('link', { name: 'Truy xuất ngược' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Tra cứu lịch' })).toBeVisible()
   await page.getByRole('button', { name: 'Điều hướng' }).click()
   await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Họ tên').fill('Nguyễn An')
@@ -74,11 +74,11 @@ test('switches themes without resetting an active form and restores the selected
   const lookupRequests: string[] = []
   page.on('request', request => { if (request.url().includes('/api/v1/calendar/')) lookupRequests.push(request.url()) })
   for (const theme of ['porcelain-blue', 'ink-wash', 'black-vermilion', 'antique-paper', 'jade-gold']) {
-    await page.locator('.mobile-theme').getByLabel('Giao diện').selectOption(theme)
+    await page.locator('.appearance-bar').getByLabel('Giao diện').selectOption(theme)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await expect(page.getByLabel('Họ tên')).toHaveValue('Nguyễn An')
   }
-  await page.locator('.mobile-theme').getByLabel('Giao diện').selectOption('antique-paper')
+  await page.locator('.appearance-bar').getByLabel('Giao diện').selectOption('antique-paper')
   expect(lookupRequests).toHaveLength(0)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'antique-paper')

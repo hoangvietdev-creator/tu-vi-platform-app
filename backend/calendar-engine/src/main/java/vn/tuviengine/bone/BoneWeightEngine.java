@@ -34,5 +34,11 @@ public final class BoneWeightEngine {
         return new Weights(VERSION, year, month, day, hour, year + month + day + hour, repeatLeapMonth);
     }
 
+    public static Tables tables() {
+        return new Tables(VERSION, YEARS.clone(), MONTHS.clone(), DAYS.clone(), HOURS.clone());
+    }
+
+    public record Tables(String ruleVersion, int[] years, int[] months, int[] days, int[] hours) {}
+
     public record Weights(String ruleVersion, int year, int month, int day, int hour, int totalChi, boolean repeatLeapMonth) {}
 }

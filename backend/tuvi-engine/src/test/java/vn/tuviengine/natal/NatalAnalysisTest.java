@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static vn.tuviengine.natal.NatalAnalysis.*;
 import static vn.tuviengine.natal.NatalEngine.Gender.MALE;
 
@@ -64,6 +65,45 @@ class NatalAnalysisTest {
             assertThat(page.matches()).extracting(Match::cursor).containsExactlyElementsOf(expected);
             assertThat(page.nextAfter()).isNull();
         }
+    }
+
+    @Test
+    void matchesGroupsAgainstFullChartsWithDuplicateConditionsAndStablePageCursors() {
+        var from = LocalDate.of(2025, 1, 29);
+        var through = from.plusDays(2);
+        var auxiliary = new Condition(null, 5, Kind.STAR, "Hồng Loan", null, false);
+        var titular = new Condition(6, null, Kind.STAR, "Tử Vi", "M", false);
+        var absent = new Condition(8, null, Kind.EMPTY_MAJOR, null, null, true);
+        var tests = List.of(auxiliary, titular, absent, titular);
+        var groups = List.of(List.of(0, 1), List.of(2), List.of(3));
+        for (Mode mode : Mode.values()) {
+            var expected = new ArrayList<Cursor>();
+            for (var date = from; !date.isAfter(through); date = date.plusDays(1)) {
+                var day = calendar.lookup(date);
+                for (int hour = 0; hour < 12; hour++) {
+                    for (var gender : NatalEngine.Gender.values()) {
+                        var chart = engine.place(day, hour, gender);
+                        boolean a = auxiliary.matches(chart);
+                        boolean b = titular.matches(chart);
+                        boolean c = absent.matches(chart);
+                        if (mode == Mode.ALL ? (a || b) && c && b : (a && b) || c || b) {
+                            expected.add(new Cursor(date, hour, gender));
+                        }
+                    }
+                }
+            }
+            var results = new ArrayList<Cursor>();
+            Cursor after = null;
+            do {
+                var page = analysis.search(new Query(from, through, null, null, mode, tests, null, after, 7, null, groups));
+                page.matches().forEach(match -> results.add(match.cursor()));
+                after = page.nextAfter();
+            } while (after != null);
+            assertThat(results).containsExactlyElementsOf(expected);
+        }
+        var duplicateIndexes = List.of(List.of(0, 1, 2), List.of(2, 3));
+        assertThatIllegalArgumentException().isThrownBy(() ->
+                analysis.search(new Query(from, through, null, null, Mode.ALL, tests, null, null, 25, null, duplicateIndexes)));
     }
 
     @Test

@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bone-weight/tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBoneWeightTables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bone-weight": {
         parameters: {
             query?: never;
@@ -364,6 +380,8 @@ export interface components {
             mode: "ALL" | "ANY";
             leapPolicy?: components["schemas"]["LeapPolicy"];
             conditions: components["schemas"]["ChartCondition"][];
+            /** @description Partition of condition indexes. ALL combines groups with AND and alternatives within each group with OR. ANY combines groups with OR and requires every condition within each group. */
+            groups?: number[][] | null;
             /** @description Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present. */
             weight?: {
                 min?: number | null;
@@ -758,6 +776,32 @@ export interface operations {
                 };
             };
             400: components["responses"]["InvalidInput"];
+        };
+    };
+    getBoneWeightTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The published integer values in canonical cycle order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ruleVersion: string;
+                        years: number[];
+                        months: number[];
+                        days: number[];
+                        hours: number[];
+                    };
+                };
+            };
         };
     };
     calculateBoneWeight: {

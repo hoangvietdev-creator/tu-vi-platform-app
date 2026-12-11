@@ -1,6 +1,7 @@
 name: tuvi-engine
 services:
   web:
+    mem_limit: 128m
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
@@ -36,6 +37,7 @@ services:
     mem_limit: 768m
     cpus: 2
   postgres:
+    mem_limit: 384m
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: tuvi

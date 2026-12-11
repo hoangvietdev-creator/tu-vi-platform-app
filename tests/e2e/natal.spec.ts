@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { readFile } from 'node:fs/promises'
 
 async function birth(page: Page, date = '2025-01-29', time = '08:30') {
   await page.getByLabel('Ngày sinh', { exact: true }).fill(date)
@@ -18,16 +17,18 @@ test('calculates the historical demo date and renders natal stars and boundaries
   await expect(page.locator('.border-label').getByText('Triệt', { exact: true })).toBeVisible()
   await expect(page.locator('.chart-center')).toContainText('Thành Đầu Thổ')
   await expect(page.locator('.chart-center')).toContainText('Mậu Dần')
-  await expect(page.getByRole('status')).toContainText('vi-natal-reference@1.0.0')
+  await expect(page.getByRole('heading', { name: 'Đánh giá lá số · Lục giác' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Bát Tự · Tứ trụ' })).toBeVisible()
 })
 
 test('retrieves exact chart conditions and both rat-hour intervals for weight search', async ({ page }) => {
   await page.goto('/truy-xuat-la-so')
   await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
+  await page.getByRole('button', { name: 'Ngọ', exact: true }).click()
   await page.getByLabel('Loại điều kiện').selectOption('TRIET')
   await page.getByRole('button', { name: 'Truy xuất lá số' }).click()
-  await expect(page.locator('tbody tr')).toHaveCount(4)
+  await expect(page.locator('tbody tr')).toHaveCount(24)
   await page.getByLabel('Loại truy xuất').selectOption('BONE')
   await page.getByLabel('Địa chi giờ').selectOption('0')
   await page.getByLabel('Giới tính').selectOption('MALE')
@@ -56,6 +57,7 @@ test('saves, exports, copies and compares local natal snapshots', async ({ page 
   await birth(page)
   await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Họ tên').fill('Hồ sơ kiểm thử')
+  await page.getByLabel('Ghi chú lá số').fill('Giờ sinh đối chiếu theo giấy khai sinh.')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await page.getByRole('button', { name: 'Lưu lá số' }).click()
   await expect(page.getByRole('status')).toContainText('Đã lưu')
@@ -63,7 +65,9 @@ test('saves, exports, copies and compares local natal snapshots', async ({ page 
   await page.reload()
   await expect(page.getByRole('rowheader', { name: 'Hồ sơ kiểm thử', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Xem', exact: true }).click()
+  await expect(page.locator('.saved-chart-note')).toContainText('Giờ sinh đối chiếu theo giấy khai sinh.')
   await page.getByRole('link', { name: 'Chỉnh sửa' }).click()
+  await expect(page.getByLabel('Ghi chú lá số')).toHaveValue('Giờ sinh đối chiếu theo giấy khai sinh.')
   await page.getByLabel('Họ tên').fill('Hồ sơ đã sửa')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await page.getByRole('button', { name: 'Cập nhật lá số' }).click()
@@ -74,15 +78,17 @@ test('saves, exports, copies and compares local natal snapshots', async ({ page 
   await page.getByRole('checkbox', { name: 'Hồ sơ đã sửa · 29/01/2025', exact: true }).check()
   await page.getByRole('checkbox', { name: /bản sao/ }).check()
   await expect(page.locator('.comparison-grid .branch-chart')).toHaveCount(2)
-  await page.getByRole('link', { name: 'In & xuất dữ liệu' }).click()
+  await page.getByRole('link', { name: 'In PDF', exact: true }).click()
   await page.getByRole('combobox', { name: 'Lá số', exact: true }).selectOption({ label: 'Hồ sơ đã sửa' })
-  for (const [format, signature] of [['CSV', 'Tên'], ['JSON', '"ruleVersion"'], ['PNG', 'PNG'], ['SVG', '<svg'], ['XLSX', 'PK']]) {
-    const event = page.waitForEvent('download', { timeout: 12_000 })
-    await page.getByRole('button', { name: `Xuất ${format}` }).click()
-    const file = await event
-    expect(file.suggestedFilename()).toBe(`tuvi-la-so.${format!.toLowerCase()}`)
-    expect((await readFile(await file.path())).toString('utf8')).toContain(signature)
-  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('button', { name: /^Xuất/ })).toHaveCount(0)
+  await page.evaluate(() => {
+    window.print = () => { document.documentElement.dataset.printInvoked = 'yes' }
+  })
+  await page.getByRole('button', { name: 'In PDF', exact: true }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-print-invoked', 'yes')
+  const pdf = await page.pdf({ format: 'A4', printBackground: true })
+  expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
 
 })
 
@@ -92,7 +98,7 @@ test('ranks only consenting local profiles and removes the shortlist on revocati
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await page.getByRole('button', { name: 'Lưu lá số' }).click()
   await page.goto('/ung-vien')
-  await expect(page.getByText('0 hồ sơ cùng phiên bản quy tắc có thể đối chiếu.')).toBeVisible()
+  await expect(page.getByText('0 hồ sơ có thể đối chiếu.')).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'Ghi nhận đồng ý' }).click()
   await page.getByLabel('Cung hoặc địa chi').selectOption('b6')
@@ -113,7 +119,8 @@ test('uses solar terms for Bát Tự and exact integer weights for Cân Xương'
   await page.getByLabel('Ngày sinh dương lịch').fill('1998-06-15')
   await page.getByLabel('Giờ sinh').fill('12:30')
   await page.getByRole('button', { name: 'Tính Bát Tự' }).click()
-  await expect(page.locator('tbody tr')).toHaveCount(4)
+  await expect(page.locator('.pillar-table thead th[scope=col]')).toHaveCount(5)
+  await expect(page.locator('.pillar-symbols')).toHaveCount(4)
   await expect(page.locator('tbody')).toContainText('Quý Tỵ')
   await page.goto('/can-xuong')
   await page.getByLabel('Ngày sinh dương lịch').fill('2025-01-29')
@@ -124,6 +131,7 @@ test('uses solar terms for Bát Tự and exact integer weights for Cân Xương'
 
 test('renders transit layers without changing the natal major stars', async ({ page }) => {
   await page.goto('/van-han')
+  await page.getByText('Sao lưu · Đại hạn và Tiểu hạn', { exact: true }).click()
   await page.getByLabel('Ngày sinh dương lịch').fill('1998-06-15')
   await page.getByLabel('Giờ sinh').fill('12:30')
   await page.getByLabel('Giới tính').selectOption('MALE')
@@ -143,17 +151,16 @@ test('replays chart search history and selects a branch from the grid', async ({
   await page.goto('/truy-xuat-la-so')
   await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
-  await page.getByText('Chọn địa chi trên lá số', { exact: true }).click()
   await page.getByRole('button', { name: 'Ngọ', exact: true }).click()
   await page.getByLabel('Loại điều kiện').selectOption('TRIET')
-  await expect(page.getByLabel('Cung hoặc địa chi')).toHaveValue('b6')
+  await expect(page.getByRole('heading', { name: 'Địa chi Ngọ' })).toBeVisible()
   await page.getByRole('button', { name: 'Truy xuất lá số' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(24)
   await page.getByRole('button', { name: 'Lưu truy vấn' }).click()
   await page.getByRole('link', { name: 'Lịch sử truy xuất' }).click()
   await page.getByRole('link', { name: 'Mở lại lá số' }).click()
   await expect(page.getByLabel('Từ ngày', { exact: true })).toHaveValue('2025-01-29')
-  await expect(page.getByLabel('Cung hoặc địa chi')).toHaveValue('b6')
+  await expect(page.getByRole('heading', { name: 'Địa chi Ngọ' })).toBeVisible()
   await expect(page.getByLabel('Loại điều kiện')).toHaveValue('TRIET')
   await expect(page.locator('tbody tr')).toHaveCount(24)
 })

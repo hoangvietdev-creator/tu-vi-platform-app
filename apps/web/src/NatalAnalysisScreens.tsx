@@ -5,10 +5,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useLocation } from 'react-router'
 import { branches, dateLabel, firstDate, intervalLabel, lastDate, lunarLabel } from './api'
 import { Chart } from './Chart'
+import { NatalRadar } from './NatalInsights'
 import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { useWorkspace } from './workspace'
 import { chartRequest, genderLabel } from './natal'
-import type { Birth, ChartPage, ChartQuery, Condition, Cursor, Gender, Kind, Rules, ScoreResult, Star, Weighted } from './natal'
+import type { Birth, ChartPage, ChartQuery, Condition, Cursor, Gender, Kind, NatalResult, Rules, ScoreResult, Star, Weighted } from './natal'
 
 const kinds: [Kind, string][] = [
   ['STAR', 'Tinh diệu'], ['EMPTY_MAJOR', 'Vô Chính Diệu'], ['TUAN', 'Tuần'], ['TRIET', 'Triệt'],
@@ -19,23 +20,22 @@ export function useRules() {
   return useQuery({ queryKey: ['natal-rules'], queryFn: ({ signal }) => chartRequest<Rules>('rules', undefined, signal) })
 }
 
-export function ConditionFields({ rules, index, weighted, ranking, initial, gridSelection }: {
-  rules: Rules; index: number; weighted?: boolean; ranking?: boolean; initial?: Condition; gridSelection?: { branch: number }
+export function ConditionFields({ rules, index, weighted, ranking, initial, fixedBranch }: {
+  rules: Rules; index: number; weighted?: boolean; ranking?: boolean; initial?: Condition; fixedBranch?: number
 }) {
   const [kind, setKind] = useState<Kind>(initial?.kind ?? 'STAR')
   const [target, setTarget] = useState(initial?.branch == null ? `p${initial?.palaceIndex ?? 0}` : `b${initial.branch}`)
-  useEffect(() => { if (gridSelection) setTarget(`b${gridSelection.branch}`) }, [gridSelection])
   return <fieldset className="condition-fields">
     <legend>Điều kiện {index + 1}</legend>
-    <label>Cung hoặc địa chi <select name={`target-${index}`} value={target} onChange={event => setTarget(event.target.value)}>
+    {fixedBranch !== undefined ? <input type="hidden" name={`target-${index}`} value={`b${fixedBranch}`}/> : <label>Cung hoặc địa chi <select name={`target-${index}`} value={target} onChange={event => setTarget(event.target.value)}>
       <optgroup label="Tên cung">{rules.palaces.map((name, id) => <option key={name} value={`p${id}`}>{name}</option>)}</optgroup>
       <optgroup label="Địa chi">{branches.map((name, id) => <option key={name} value={`b${id}`}>{name}</option>)}</optgroup>
-    </select></label>
+    </select></label>}
     <label>Loại điều kiện <select name={`kind-${index}`} value={kind} onChange={event => setKind(event.target.value as Kind)}>
       {kinds.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
     </select></label>
     {kind === 'STAR' && <>
-      <label>Tinh diệu <select name={`value-${index}`} required defaultValue={initial?.value ?? ""}><option value="">Chọn sao</option>
+      <label>Tinh diệu <select name={`value-${index}`} required={fixedBranch === undefined} defaultValue={initial?.value ?? ""}><option value="">Chọn sao</option>
         {rules.stars.map(name => <option key={name}>{name}</option>)}
       </select></label>
       <label>Trạng thái <select name={`dignity-${index}`} defaultValue={initial?.dignity ?? ""}><option value="">Bất kỳ</option>
@@ -75,14 +75,17 @@ export function ChartSearchScreen() {
   const { saveNatalSearch } = useWorkspace()
   const [searchType, setSearchType] = useState(restored?.weight
     ? restored.conditions.length ? 'COMBINED' : 'BONE' : location?.onlyBone ? 'BONE' : 'CHART')
-  const [count, setCount] = useState(restored?.conditions.length || 1)
+  const [rows, setRows] = useState<{ id: number; branch: number | null; initial: Condition; group?: number }[]>(() => restored?.conditions.map((initial, id) => ({
+    id, branch: initial.branch, initial, group: restored.groups?.findIndex(group => group.includes(id)),
+  })) ?? [])
+  const nextId = useRef(rows.length)
+  const [activeBranch, setActiveBranch] = useState<number | null>(restored?.conditions[0]?.branch ?? null)
+  const [matchMode, setMatchMode] = useState<'ALL' | 'ANY'>(restored?.mode ?? 'ALL')
   const [filters, setFilters] = useState<ChartQuery | undefined>(restored)
   const [cursors, setCursors] = useState<(Cursor | null)[]>([null])
   const [active, setActive] = useState(Boolean(restored))
   const queryClient = useQueryClient()
   const [feedback, setFeedback] = useState('')
-  const [gridSelection, setGridSelection] = useState<{ branch: number }>()
-  const [gridTarget, setGridTarget] = useState(0)
   const searchKey = ['chart-search', filters, cursors.at(-1)]
   const request = useQuery({
     queryKey: searchKey,
@@ -90,17 +93,39 @@ export function ChartSearchScreen() {
     queryFn: ({ signal }) => chartRequest<ChartPage>('search', { ...filters, after: cursors.at(-1), limit: 25 }, signal),
   })
 
+  function addBranch(branch: number) {
+    if (rows.length >= 12) return
+    const id = nextId.current++
+    setRows(items => [...items, { id, branch,
+      initial: { branch, palaceIndex: null, kind: 'STAR', value: null, dignity: null, negate: false } }])
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const hour = String(data.get('hour'))
     const gender = String(data.get('gender'))
+    const conditionGroups = new Map<string, number[]>()
+    const conditions = searchType === 'BONE' ? [] : rows.map((row, index) => {
+      const field = String(data.get(`group-${row.id}`) ?? '')
+      const key = field || 'single-' + index
+      conditionGroups.set(key, [...conditionGroups.get(key) ?? [], index])
+      return readCondition(data, row.id)
+    })
+    if (conditions.some(condition => condition.kind === 'STAR' && !condition.value)) {
+      const missing = rows[conditions.findIndex(condition => condition.kind === 'STAR' && !condition.value)]!
+      setActiveBranch(missing.branch)
+      setFeedback('Chọn tinh diệu cho điều kiện còn trống.')
+      return
+    }
+    const groups = [...conditionGroups.values()]
     const next: ChartQuery = {
       from: String(data.get('from')), through: String(data.get('through')),
       hourBranch: hour ? Number(hour) : null, gender: gender === 'MALE' || gender === 'FEMALE' ? gender : null,
-      mode: data.get('mode') === 'ANY' ? 'ANY' : 'ALL',
+      mode: matchMode,
       leapPolicy: readLeapPolicy(data),
-      conditions: searchType === 'BONE' ? [] : newRows(count).map(index => readCondition(data, index)),
+      conditions,
+      ...(groups.some(group => group.length > 1) && { groups }),
       weight: searchType === 'CHART' ? null : {
         min: data.get('minimum') ? Number(data.get('minimum')) : null,
         max: data.get('maximum') ? Number(data.get('maximum')) : null,
@@ -116,7 +141,7 @@ export function ChartSearchScreen() {
 
   return <>
     <div className="page-heading"><h1>Truy xuất ngược lá số</h1>
-      <p>Tìm theo cung, tinh diệu, Tuần/Triệt và Trường Sinh. Có thể chọn quy ước cho tháng nhuận.</p>
+      <p>Chọn một ô địa chi rồi thêm điều kiện muốn khớp tại ô đó.</p>
       <NavLink to="/truy-xuat">Truy xuất theo lịch</NavLink>
     </div>
     {rules.isError && <p className="error" role="alert">{rules.error.message}</p>}
@@ -130,28 +155,43 @@ export function ChartSearchScreen() {
         <label>Loại truy xuất<select value={searchType} onChange={event => { setSearchType(event.target.value); setActive(false) }}>
           <option value="CHART">Lá số</option><option value="BONE">Cân Xương</option><option value="COMBINED">Kết hợp</option>
         </select></label>
-        {searchType !== 'BONE' && <label>Chế độ khớp<select name="mode" defaultValue={restored?.mode ?? "ALL"}><option value="ALL">Tất cả điều kiện</option><option value="ANY">Ít nhất một điều kiện</option></select></label>}
+        {searchType !== 'BONE' && <label>Chế độ khớp<select value={matchMode} onChange={event => setMatchMode(event.target.value === 'ANY' ? 'ANY' : 'ALL')}><option value="ALL">Đủ tất cả nhóm</option><option value="ANY">Ít nhất một nhóm</option></select></label>}
       </div>
       {searchType !== 'CHART' && <fieldset className="condition-fields"><legend>Cân lượng theo đơn vị chỉ</legend>
         <label>Từ chỉ<input name="minimum" defaultValue={restored?.weight?.min ?? ''} type="number" min="1" max="99"/></label>
         <label>Đến chỉ<input name="maximum" defaultValue={restored?.weight?.max ?? ''} type="number" min="1" max="99"/></label>
         <label>Các giá trị cụ thể<input name="accepted" defaultValue={restored?.weight?.accepted?.join(', ') ?? ''} placeholder="32, 41" pattern="[0-9, ]*" maxLength={240}/></label>
       </fieldset>}
-      {searchType !== 'BONE' && <details>
-        <summary>Chọn địa chi trên lá số</summary>
-        <label>Áp dụng vào điều kiện<select value={Math.min(gridTarget, count - 1)}
-          onChange={event => { setGridSelection(undefined); setGridTarget(Number(event.target.value)) }}>
-          {newRows(count).map(index => <option value={index} key={index}>{index + 1}</option>)}
-        </select></label>
-        <Chart pickBranch={branch => setGridSelection({ branch })}/>
-      </details>}
-      {searchType !== 'BONE' && newRows(count).map(index => <ConditionFields key={index} index={index} rules={rules.data!}
-        initial={restored?.conditions[index]} gridSelection={index === Math.min(gridTarget, count - 1) ? gridSelection : undefined}/>)}
+      {searchType !== 'BONE' && <>
+        <Chart pickBranch={branch => {
+          setActiveBranch(branch)
+          if (!rows.some(row => row.branch === branch)) addBranch(branch)
+        }} highlight={activeBranch === null ? [] : [activeBranch]} branchContent={branch => {
+          const count = rows.filter(row => row.branch === branch).length
+          return <span className="branch-filter-count">{count ? count + ' điều kiện' : 'Chọn điều kiện'}</span>
+        }}/>
+        <div className="branch-editor">
+          {rows.some(row => row.branch === null) && <button type="button" className="secondary-button"
+            onClick={() => setActiveBranch(null)}>Điều kiện theo tên cung</button>}
+          {activeBranch !== null && <h2>Địa chi {branches[activeBranch]}</h2>}
+          <p>{matchMode === 'ALL' ? 'Cùng nhóm: chọn một trong các điều kiện. Khác nhóm: phải khớp tất cả nhóm.'
+            : 'Cùng nhóm: phải khớp toàn bộ điều kiện. Khác nhóm: chỉ cần khớp một nhóm.'} Chọn Phủ định để loại trừ.</p>
+          {rows.map(row => <div key={row.id} hidden={row.branch !== activeBranch} className="branch-condition">
+            <ConditionFields rules={rules.data!} index={row.id} initial={row.initial} fixedBranch={row.branch ?? undefined}/>
+            <div className="chart-actions">
+              <label>Nhóm logic<select name={`group-${row.id}`} defaultValue={row.group === undefined || row.group < 0 ? '' : row.group}>
+                <option value="">Điều kiện riêng</option>
+                {newRows(12).map(id => <option key={id} value={id}>Nhóm {id + 1}</option>)}
+              </select></label>
+              <button className="secondary-button" type="button" onClick={() => setRows(items => items.filter(item => item.id !== row.id))}>Bỏ điều kiện</button>
+            </div>
+          </div>)}
+          {activeBranch !== null && <button className="secondary-button" type="button" disabled={rows.length >= 12}
+            onClick={() => addBranch(activeBranch)}>Thêm điều kiện tại {branches[activeBranch]}</button>}
+        </div>
+      </>}
       <div className="chart-actions">
-        {searchType !== 'BONE' && <button className="secondary-button" type="button" disabled={count >= 12}
-          onClick={() => setCount(count + 1)}>Thêm điều kiện</button>}
-        {searchType !== 'BONE' && count > 1 && <button className="secondary-button" type="button" onClick={() => setCount(count - 1)}>Bỏ điều kiện cuối</button>}
-        <button className="primary-button" disabled={request.isFetching} type="submit">{request.isFetching ? 'Đang truy xuất…' : 'Truy xuất lá số'}</button>
+        <button className="primary-button" disabled={request.isFetching || (searchType !== 'BONE' && !rows.length)} type="submit">{request.isFetching ? 'Đang truy xuất…' : 'Truy xuất lá số'}</button>
         {request.isFetching && <button className="secondary-button" type="button" onClick={() => { setActive(false); void queryClient.cancelQueries({ queryKey: searchKey, exact: true }) }}>Dừng chờ kết quả</button>}
       </div>
     </form>}
@@ -159,7 +199,7 @@ export function ChartSearchScreen() {
     {active && request.isError && <p className="error" role="alert">{request.error.message}</p>}
     {active && request.data && <section className="panel search-panel search-results">
       <h2>Kết quả truy xuất</h2>
-      <p>{request.data.ruleVersion} · {request.data.matches.length} kết quả trên trang {cursors.length}
+      <p>{request.data.matches.length} kết quả trên trang {cursors.length}
         {request.data.nextAfter ? '' : ' · Đã đến cuối phạm vi hỗ trợ'}</p>
       {request.data.excludedLeapDays > 0 && <p>Bỏ qua {request.data.excludedLeapDays} ngày tháng nhuận trong phần đã quét.</p>}
       {request.data.matches.length ? <div className="table-scroll"><table><thead><tr>
@@ -192,7 +232,11 @@ export function ScoringScreen() {
   const birth = state?.birth
   const [formError, setFormError] = useState('')
   const submitScore = useMutation({
-    mutationFn: (input: { birth: Birth; criteria: Weighted[] }) => chartRequest<ScoreResult>('score', input),
+    mutationFn: async (input: { birth: Birth; criteria: Weighted[] }) => {
+      const score = await chartRequest<ScoreResult>('score', input)
+      const natal = await chartRequest<NatalResult>('natal', input.birth)
+      return { ...score, chart: natal.chart }
+    },
   })
   const scoring = useRef<HTMLFormElement>(null)
   useEffect(() => { scoring.current?.reset() }, [birth])
@@ -237,9 +281,13 @@ export function ScoringScreen() {
       </div>
     </form>}
     {(formError || submitScore.isError) && <p className="error" role="alert">{formError || submitScore.error?.message}</p>}
-    {submitScore.data && <section className="panel search-panel search-results">
-      <h2>Điểm tùy chỉnh {submitScore.data.value.toLocaleString('vi-VN')} / 10</h2>
-      <p>{submitScore.data.modelVersion} · tổng đóng góp {submitScore.data.raw}, biên {submitScore.data.minimum} đến {submitScore.data.maximum}</p>
+    {submitScore.data?.chart && <NatalRadar chart={submitScore.data.chart}/>}
+    {submitScore.data && <section className="panel search-panel search-results silk-panel">
+      <div className="score-summary">
+        <h2>Điểm tùy chỉnh <strong>{submitScore.data.value.toLocaleString('vi-VN')} / 10</strong></h2>
+        <meter aria-label="Điểm tùy chỉnh" min={1} max={10} value={submitScore.data.value}/>
+        <p>Tổng đóng góp {submitScore.data.raw}, biên {submitScore.data.minimum} đến {submitScore.data.maximum}</p>
+      </div>
       <div className="table-scroll"><table><thead><tr><th>Tiêu chí</th><th>Trọng số</th><th>Kết quả</th><th>Đóng góp</th></tr></thead>
         <tbody>{submitScore.data.contributions.map((row, index) => <tr key={index}>
           <td>{row.condition.branch != null ? branches[row.condition.branch] : rules.data?.palaces[row.condition.palaceIndex!]}

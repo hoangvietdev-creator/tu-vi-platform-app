@@ -5,6 +5,7 @@ import { useLocation } from 'react-router'
 import { branches, firstDate, lastDate, lunarLabel } from './api'
 import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { Chart } from './Chart'
+import { AnnualForm } from './Annual'
 import { chartRequest, palaceNames } from './natal'
 import type { Birth, FortuneView, Gender } from './natal'
 
@@ -29,7 +30,10 @@ export function FortuneScreen() {
   }
 
   return <>
-    <div className="page-heading"><h1>Sao lưu &amp; vận hạn</h1><p>Lưu niên, lưu nguyệt, Đại hạn và Tiểu hạn theo năm âm lịch.</p></div>
+    <div className="page-heading"><h1>Sao lưu &amp; vận hạn</h1></div>
+    <AnnualForm initialDate={birth?.date} initialGender={birth?.gender} initialYear={restored?.forecastYear}/>
+    <details className="panel search-panel search-results silk-panel">
+    <summary>Sao lưu · Đại hạn và Tiểu hạn</summary>
     <form className="panel search-panel" onSubmit={submit}>
       <div className="search-fields">
         {birth?.lunarDate ? <p>Ngày sinh âm lịch {lunarLabel(birth.lunarDate)}</p> :
@@ -46,13 +50,16 @@ export function FortuneScreen() {
     </form>
     {request.error && <p className="error" role="alert">{request.error.message}</p>}
     {output && request.data && <>
-      <section className="panel search-panel search-results">
+      <section className="panel search-panel search-results silk-panel">
         <h2>{output.year} · {output.canChi} · {output.nominalAge} tuổi mụ</h2>
-        <p>Lưu niên tại {branches[output.annualBranch]} · Tiểu hạn tại {branches[output.minorBranch]} · Lưu nguyệt tháng {output.month} tại {branches[output.monthBranch]}.</p>
-        <p>{output.decade
-          ? `Đại hạn ${output.decade.fromAge}–${output.decade.throughAge} tuổi tại ${palaceNames[output.decade.palaceIndex]} (${branches[output.decade.branch]}).`
-          : 'Tuổi xem chưa vào Đại hạn theo phạm vi của bộ quy tắc này.'}</p>
-        <p>{output.ruleVersion}</p>
+        <dl className="calculation-facts">
+          <div><dt>Lưu niên</dt><dd>{branches[output.annualBranch]}</dd></div>
+          <div><dt>Tiểu hạn</dt><dd>{branches[output.minorBranch]}</dd></div>
+          <div><dt>Lưu nguyệt · tháng {output.month}</dt><dd>{branches[output.monthBranch]}</dd></div>
+          <div><dt>Đại hạn</dt><dd>{output.decade
+            ? `${output.decade.fromAge}–${output.decade.throughAge} tuổi · ${palaceNames[output.decade.palaceIndex]} (${branches[output.decade.branch]})`
+            : 'Tuổi xem chưa vào Đại hạn'}</dd></div>
+        </dl>
         <div className="chart-actions">
           <label><input type="checkbox" checked={natal} onChange={e => setNatal(e.target.checked)}/> Sao gốc</label>
           <label><input type="checkbox" checked={annual} onChange={e => setAnnual(e.target.checked)}/> Sao lưu niên</label>
@@ -64,5 +71,6 @@ export function FortuneScreen() {
         transits={[...annual ? output.annualStars : [], ...monthly ? output.monthlyStars : []]} showNatal={natal}
         highlight={periods ? [output.minorBranch, ...(output.decade ? [output.decade.branch] : [])] : []}/></div>
     </>}
+    </details>
   </>
 }

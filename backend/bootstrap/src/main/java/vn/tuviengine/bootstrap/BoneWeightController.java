@@ -18,6 +18,9 @@ class BoneWeightController {
 
     BoneWeightController(VietnameseCalendar calendar) { this.calendar = calendar; }
 
+    @GetMapping("/tables")
+    BoneWeightEngine.Tables tables() { return BoneWeightEngine.tables(); }
+
     @PostMapping
     ResponseEntity<BoneWeightEngine.Weights> calculate(@Valid @RequestBody Query input) {
         var day = calendar.lookup(input.date());

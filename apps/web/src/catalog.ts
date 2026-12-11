@@ -16,10 +16,13 @@ export function normalizeName(text: string) {
 const overrides = new Set(['dao-hoa', 'hong-loan', 'thien-hy', 'hy-than', 'co-than', 'qua-tu',
   'thien-khoc', 'thien-hu', 'tam-thai', 'bat-toa', 'an-quang', 'thien-quy'])
 
+export const starColor = (id: string, group: string) => `var(--star-${overrides.has(id) ? id : group})`
+
 export const starGroups = groups.map(({ label, token, names }) => ({
   label,
+  color: `var(--star-${token})`,
   stars: names.split(',').map((name) => {
     const id = normalizeName(name).replaceAll(' ', '-')
-    return { id, name, color: `var(--star-${overrides.has(id) ? id : token})` }
+    return { id, name, color: starColor(id, token) }
   }),
 }))

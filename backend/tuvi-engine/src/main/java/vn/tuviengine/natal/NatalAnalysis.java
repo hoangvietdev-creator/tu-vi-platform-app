@@ -50,6 +50,7 @@ public final class NatalAnalysis {
         LeapPolicy policy = query.leapPolicy() == null ? LeapPolicy.EXCLUDE : query.leapPolicy();
         String domain = policy == LeapPolicy.EXCLUDE ? SEARCH_SCOPE : "LUNAR_MONTHS_" + policy.name();
         var compiled = query.conditions().stream().map(Compiled::new).toList();
+        var groups = compileGroups(query.groups(), compiled);
         ArrayList<Match> matches = new ArrayList<>(query.limit());
         Cursor last = null;
         int excludedLeapDays = 0;
@@ -70,7 +71,10 @@ public final class NatalAnalysis {
 
                 Integer weight = query.weight() == null ? null : BoneWeightEngine.weigh(day.lunarDate(), hour, policy != LeapPolicy.EXCLUDE).totalChi();
                 if (weight != null && !query.weight().matches(weight)) continue;
-                if (!compiled.isEmpty() && !matches(day, hour, gender, query.mode(), compiled, policy)) continue;
+                boolean accepted = groups.isEmpty()
+                        ? compiled.isEmpty() || matches(day, hour, gender, query.mode(), compiled, policy)
+                        : matchGroups(day, hour, gender, query.mode(), groups, policy);
+                if (!accepted) continue;
                 if (matches.size() == query.limit()) {
                     return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, domain,
                             List.copyOf(matches), last, excludedLeapDays);
@@ -83,6 +87,52 @@ public final class NatalAnalysis {
         }
         return new Page(NatalEngine.VERSION, VietnameseCalendar.POLICY, domain,
                 List.copyOf(matches), null, excludedLeapDays);
+    }
+
+    private static List<List<Compiled>> compileGroups(List<List<Integer>> groups, List<Compiled> tests) {
+        if (groups == null || groups.isEmpty()) return List.of();
+        if (groups.size() > tests.size()) throw invalid("Số nhóm điều kiện không hợp lệ.");
+        boolean[] seen = new boolean[tests.size()];
+        List<List<Compiled>> result = new ArrayList<>(groups.size());
+        for (var group : groups) {
+            if (group == null || group.isEmpty() || group.size() > tests.size()) throw invalid("Nhóm điều kiện không hợp lệ.");
+            List<Compiled> rules = new ArrayList<>(group.size());
+            for (Integer index : group) {
+                if (index == null || index < 0 || index >= tests.size() || seen[index]) {
+                    throw invalid("Mỗi điều kiện phải thuộc đúng một nhóm.");
+                }
+                seen[index] = true;
+                rules.add(tests.get(index));
+            }
+            result.add(rules);
+        }
+        for (boolean member : seen) if (!member) throw invalid("Còn điều kiện chưa được đưa vào nhóm.");
+        return result;
+    }
+
+    private boolean matchGroups(VietnameseCalendar.Day day, int hour, NatalEngine.Gender gender,
+                                Mode mode, List<List<Compiled>> groups, LeapPolicy policy) {
+        var layout = engine.layout(day, hour, gender, policy);
+        int ziWei = NatalStars.ziWei(day.lunarDate().day(), layout.bureau());
+        boolean outerAny = mode == Mode.ANY;
+        boolean innerAny = !outerAny;
+        NatalEngine.Chart chart = null;
+        for (var group : groups) {
+            boolean groupMatch = !innerAny;
+            for (var rule : group) {
+                Boolean match = rule.fastMatch(layout, ziWei);
+                if (match == null) {
+                    if (chart == null) chart = engine.place(day, hour, gender, layout);
+                    match = rule.condition().matches(chart);
+                }
+                if (match == innerAny) {
+                    groupMatch = innerAny;
+                    break;
+                }
+            }
+            if (groupMatch == outerAny) return outerAny;
+        }
+        return !outerAny;
     }
 
     private boolean matches(VietnameseCalendar.Day day, int hour, NatalEngine.Gender gender,
@@ -212,7 +262,13 @@ public final class NatalAnalysis {
 
     public record Cursor(LocalDate date, int hourBranch, NatalEngine.Gender gender) {}
     public record Query(LocalDate from, LocalDate through, Integer hourBranch, NatalEngine.Gender gender,
-                        Mode mode, List<Condition> conditions, WeightFilter weight, Cursor after, int limit, LeapPolicy leapPolicy) {}
+                        Mode mode, List<Condition> conditions, WeightFilter weight, Cursor after, int limit, LeapPolicy leapPolicy,
+                        List<List<Integer>> groups) {
+        public Query(LocalDate from, LocalDate through, Integer hourBranch, NatalEngine.Gender gender, Mode mode,
+                     List<Condition> conditions, WeightFilter weight, Cursor after, int limit, LeapPolicy leapPolicy) {
+            this(from, through, hourBranch, gender, mode, conditions, weight, after, limit, leapPolicy, null);
+        }
+    }
     public record Match(Cursor cursor, VietnameseCalendar.LunarDate lunarDate,
                         List<VietnameseCalendar.BirthInterval> intervals, int menh, int than, Integer weight) {}
     public record Page(String ruleVersion, String policyVersion, String domain, List<Match> matches,

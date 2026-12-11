@@ -1,0 +1,15 @@
+{
+  "name": "TuVi Engine 5.0",
+  "image": "mcr.microsoft.com/devcontainers/java:1-21-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "24" },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "postCreateCommand": "npm install --global pnpm@11.25.0 && pnpm install --frozen-lockfile && ./mvnw -B -ntp -DskipTests package && pnpm build",
+  "postStartCommand": "if [ ! -f .env ]; then ./infrastructure/docker/dev-env.sh; fi && docker compose up -d --wait --build",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "TuVi Engine 5.0", "onAutoForward": "notify", "protocol": "http" }
+  }
+}

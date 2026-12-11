@@ -26,7 +26,7 @@ class SecurityConfiguration {
                         .requestMatchers("/api/v1/internal/diagnostics/checks/csrf").hasAuthority("TEST_OPERATOR")
                         .requestMatchers("/api/testering", "/api/testering/**", "/api/v1/internal/diagnostics/**")
                         .hasAuthority("OBSERVABILITY_VIEWER")
-                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/calendar/policy", "/api/v1/charts/rules").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/api/v1/calendar/policy", "/api/v1/charts/rules", "/api/v1/bone-weight/tables").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/calendar/lookup", "/api/v1/calendar/solar",
                                 "/api/v1/calendar/search", "/api/v1/calendar/search/export", "/api/v1/charts/natal",
                                 "/api/v1/charts/search", "/api/v1/charts/search/export",

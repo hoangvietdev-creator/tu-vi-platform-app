@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
-  --bg: #e7ede7; --sidebar: #173c32; --brand: #20443b; --paper: #fffdf3;
-  --ink: #29483c; --border: #b4bca9; --accent: #c5a66a;
+  --bg: #eaf2e9; --sidebar: #0c332b; --brand: #103b31; --paper: #fffdf5;
+  --ink: #1a3d32; --border: #a9bea9; --accent: #b99046;
   --fire: #f4e2d9; --earth: #f3ecd6; --metal: #f1f1e9; --wood: #dfebdd; --water: #e0eaf0;
   --gold: #d8c38b; --muted: color-mix(in srgb, var(--ink) 79%, var(--paper));
   --surface: color-mix(in srgb, var(--paper) 54%, var(--bg));
@@ -14,30 +14,23 @@
   --star-co-than: #50545a; --star-qua-tu: #50545a; --star-thien-khoc: #873ab5; --star-thien-hu: #873ab5;
   --star-tam-thai: #2058a4; --star-bat-toa: #2058a4; --star-an-quang: #795e00; --star-thien-quy: #795e00;
 }
+[data-theme="black-vermilion"] {
+  --bg: #f9e4d6; --sidebar: #721c19; --brand: #811f1e; --paper: #fff9ef;
+  --ink: #631e18; --border: #d8aa90; --accent: #bd8134; --gold: #ffe0a0;
+  --fire: #f6dbd1; --earth: #f6e8d0; --metal: #f3eee8; --wood: #e6eee3; --water: #e1eaf1;
+}
 [data-theme="porcelain-blue"] {
-  --bg: #e5edf7; --sidebar: #183451; --brand: #24476c; --paper: #fff;
-  --ink: #24476c; --border: #a9bfd7; --accent: #8eadd0;
+  --bg: #eff5fa; --sidebar: #12294a; --brand: #143768; --paper: #fff;
+  --ink: #1b3552; --border: #a6bdd1; --accent: #819fc1; --gold: #d5e8fc;
   --fire: #f2e7e9; --earth: #f4f0e4; --metal: #f2f5f9; --wood: #e5f0eb; --water: #e0eaf8;
 }
 [data-theme="ink-wash"] {
-  --bg: #e8e8e5; --sidebar: #242424; --brand: #343434; --paper: #fcfcf8;
-  --ink: #252525; --border: #a9a9a5; --accent: #a6a6a0;
+  --bg: #eeeeeb; --sidebar: #262829; --brand: #313436; --paper: #fffefa;
+  --ink: #24282b; --border: #afb2b0; --accent: #9da3a5; --gold: #edf0ed;
   --fire: #f0f0ed; --earth: #e9e9e5; --metal: #fafaf8; --wood: #e3e5e1; --water: #dde0e1;
 }
-[data-theme="black-vermilion"] {
-  color-scheme: dark;
-  --bg: #191719; --sidebar: #100f10; --brand: #381c20; --paper: #292326;
-  --ink: #f0e1d3; --border: #77534f; --accent: #c87565;
-  --fire: #47272a; --earth: #393129; --metal: #343337; --wood: #26382e; --water: #29343e;
-  --button: #894437; --error: #ff919c;
-  --star-major: #ffa0aa; --star-luc-cat: #ffc870; --star-luc-sat: #faf2e9; --star-tu-hoa: #e2a1ee;
-  --star-loc-ton: #72d7ad; --star-thai-tue: #ffaa8d; --star-auxiliary: #97c7f4; --star-truong-sinh: #f2e9de;
-  --star-dao-hoa: #f4a8c5; --star-hong-loan: #f4a8c5; --star-thien-hy: #ff646d; --star-hy-than: #ff646d;
-  --star-co-than: #b4b8bf; --star-qua-tu: #b4b8bf; --star-thien-khoc: #c99af2; --star-thien-hu: #c99af2;
-  --star-tam-thai: #79b5ff; --star-bat-toa: #79b5ff; --star-an-quang: #ffe16b; --star-thien-quy: #ffe16b;
-}
 [data-theme="antique-paper"] {
-  --bg: #e8d8b7; --sidebar: #493722; --brand: #594126; --paper: #fff3d5;
-  --ink: #654a2c; --border: #b69a66; --accent: #c6a15a;
+  --bg: #f1e4cb; --sidebar: #493020; --brand: #593e26; --paper: #fff9e9;
+  --ink: #593822; --border: #c7a879; --accent: #b48a45; --gold: #f1d39c;
   --fire: #f0d6bd; --earth: #f2e3bc; --metal: #f6ebd4; --wood: #e3e6c5; --water: #dde4db;
 }

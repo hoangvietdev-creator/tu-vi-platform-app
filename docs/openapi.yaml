@@ -172,6 +172,23 @@ paths:
               schema: { $ref: '#/components/schemas/BaziResult' }
         '400':
           $ref: '#/components/responses/InvalidInput'
+  /api/v1/bone-weight/tables:
+    get:
+      operationId: getBoneWeightTables
+      responses:
+        '200':
+          description: The published integer values in canonical cycle order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ruleVersion, years, months, days, hours]
+                properties:
+                  ruleVersion: { type: string }
+                  years: { type: array, items: { type: integer } }
+                  months: { type: array, items: { type: integer } }
+                  days: { type: array, items: { type: integer } }
+                  hours: { type: array, items: { type: integer } }
   /api/v1/bone-weight:
     post:
       operationId: calculateBoneWeight
@@ -460,6 +477,15 @@ components:
         mode: { enum: [ALL, ANY] }
         leapPolicy: { $ref: '#/components/schemas/LeapPolicy' }
         conditions: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/ChartCondition' } }
+        groups:
+          type: [array, 'null']
+          description: Partition of condition indexes. ALL combines groups with AND and alternatives within each group with OR. ANY combines groups with OR and requires every condition within each group.
+          maxItems: 12
+          items:
+            type: array
+            minItems: 1
+            maxItems: 12
+            items: { type: integer, minimum: 0, maximum: 11 }
         weight:
           description: Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present.
           type: [object, 'null']
