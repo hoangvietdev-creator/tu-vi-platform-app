@@ -41,3 +41,22 @@ Choose **Code → Codespaces → Create codespace**. The workspace builds the Ja
 Candidate messages require the Compose storage profile and PostgreSQL. Chat accounts are separate from the synthetic chart profiles. The synthetic profiles are loaded from **Tìm kiếm ứng viên → Nạp 8 hồ sơ mẫu**. To try two-way chat, register two distinct accounts in separate browser profiles and open a conversation using the other account's username.
 
 The installation targets an 8 GB development machine. The running Compose services set memory ceilings of 128 MiB for Nginx, 768 MiB each for Java and MongoDB, and 384 MiB for PostgreSQL. Build tools and Docker use additional memory. The in-process WebSocket fan-out is for a single application instance.
+
+## Optional Google, Apple and Facebook login
+
+The local username/password flow runs with Docker Compose. Social sign-in uses
+an HTTPS OpenID Connect broker, such as a Keycloak realm with configured
+identity providers. Set the following in the deployment's private environment.
+
+- `TUVI_OIDC_ENABLED=true`
+- `TUVI_OIDC_ISSUER` is the realm's exact HTTPS issuer address.
+- `TUVI_OIDC_CLIENT_ID` and `TUVI_OIDC_CLIENT_SECRET` identify a confidential client.
+- `TUVI_OIDC_CALLBACK_URL` is the app's exact HTTPS address followed by
+  `/api/v1/chat/oauth/callback/tuvi`. Allow this exact callback in the client.
+- `TUVI_OIDC_PROVIDERS` lists enabled broker aliases, such as
+  `google,apple,facebook`. Configure those provider credentials in the realm.
+
+The app uses authorization code, PKCE and the verified issuer/subject identity.
+An external account is never linked to a local password account by email.
+The broker supplies its Apple, Google and Facebook production redirect URIs.
+Social provider buttons appear after the server has an enabled broker.

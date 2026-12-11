@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.annotation.Order;
@@ -24,17 +25,20 @@ import java.net.URI;
 class ChatSecurity {
     @Order(1)
     @Bean
-    SecurityFilterChain chatAccess(HttpSecurity http, CandidateChat candidates) throws Exception {
+    SecurityFilterChain chatAccess(HttpSecurity http, CandidateChat candidates, ObjectProvider<SocialLogin> social) throws Exception {
         var authentication = new DaoAuthenticationProvider(username -> {
             var hash = ChatController.validUsername(username) ? candidates.password(username) : null;
             if (hash == null) throw new UsernameNotFoundException("Invalid account");
             return User.withUsername(username).password(hash).authorities("CHAT_USER").build();
         });
         authentication.setPasswordEncoder(CandidateChat.PASSWORDS);
+        var configured = social.getIfAvailable();
+        if (configured != null) configured.configure(http);
         return http.securityMatcher("/api/v1/chat/**")
                 .authenticationProvider(authentication)
                 .authorizeHttpRequests(access -> access.requestMatchers("/api/v1/chat/csrf", "/api/v1/chat/register",
-                        "/api/v1/chat/login").permitAll().anyRequest().hasAuthority("CHAT_USER"))
+                        "/api/v1/chat/login", "/api/v1/chat/session", "/api/v1/chat/providers",
+                        "/api/v1/chat/oauth/start/**", "/api/v1/chat/oauth/callback/**").permitAll().anyRequest().hasAuthority("CHAT_USER"))
                 .exceptionHandling(errors -> errors.authenticationEntryPoint((req, res, e) -> res.setStatus(401))
                         .accessDeniedHandler((req, res, e) -> res.setStatus(403)))
                 .formLogin(login -> login.loginProcessingUrl("/api/v1/chat/login")

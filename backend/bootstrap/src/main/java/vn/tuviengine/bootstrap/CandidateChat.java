@@ -26,8 +26,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Configuration(proxyBeanMethods = false)
@@ -65,24 +68,37 @@ class CandidateChat {
         };
     }
 
-    void register(String username, String password) {
+    void register(String username, String password, String displayName) {
         try {
-            db.sql("insert into chat_account (username, password_hash) values (:name, :hash)")
-                    .param("name", username).param("hash", PASSWORDS.encode(password)).update();
+            db.sql("insert into chat_account (username, password_hash, display_name) values (:name, :hash, :display)")
+                    .param("name", username).param("hash", PASSWORDS.encode(password)).param("display", displayName).update();
         } catch (DuplicateKeyException exception) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tên tài khoản đã được sử dụng.");
         }
     }
 
     String password(String username) {
-        return db.sql("select password_hash from chat_account where username = :name")
+        return db.sql("select password_hash from chat_account where username = :name and password_hash is not null")
                 .param("name", username).query(String.class).optional().orElse(null);
+    }
+
+    String socialAccount(String issuer, String subject, String displayName) {
+        String localName = "id_" + UUID.randomUUID().toString().replace("-", "").substring(0, 26);
+        String cleanName = displayName == null ? null : displayName.strip();
+        if (cleanName != null && (cleanName.length() > 80 || cleanName.chars().anyMatch(Character::isISOControl))) cleanName = null;
+        return db.sql("""
+                insert into chat_account (username, display_name, oidc_issuer, oidc_subject)
+                values (:name, :display, :issuer, :subject)
+                on conflict (oidc_issuer, oidc_subject) do update set oidc_subject = excluded.oidc_subject
+                returning username
+                """).param("name", localName).param("display", cleanName).param("issuer", issuer).param("subject", subject)
+                .query(String.class).single();
     }
 
     List<Message> history(String self, String peer, long before) {
         return db.sql("""
                 select * from (
-                    select id, sender, recipient, body, sent_at from chat_message
+                    select id, sender, recipient, body, sent_at, revoked from chat_message
                     where id < :before and ((sender = :self and recipient = :peer)
                         or (sender = :peer and recipient = :self))
                     order by id desc limit 50
@@ -107,11 +123,69 @@ class CandidateChat {
         if (peer == null || !ChatController.validUsername(peer) || self.equals(peer) || body.isBlank() || body.length() > 1000) {
             throw new IllegalArgumentException("Chọn người nhận khác tài khoản của bạn và nhập 1–1.000 ký tự.");
         }
-        if (password(peer) == null) throw new IllegalArgumentException("Không tìm thấy tài khoản nhận.");
+        boolean exists = db.sql("select exists (select 1 from chat_account where username = :name)")
+                .param("name", peer).query(Boolean.class).single();
+        if (!exists) throw new IllegalArgumentException("Không tìm thấy tài khoản nhận.");
         return db.sql("""
                 insert into chat_message (sender, recipient, body) values (:self, :peer, :body)
-                returning id, sender, recipient, body, sent_at
+                returning id, sender, recipient, body, sent_at, revoked
                 """).param("self", self).param("peer", peer).param("body", body).query(Message.class).single();
+    }
+
+    ProfileView profile(String user) {
+        return db.sql("""
+                select username, display_name, birth_date, birth_time, birth_gender, consent_at from chat_account
+                where username = :user
+                """).param("user", user).query(ProfileView.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    }
+
+    ProfileView updateProfile(String user, String displayName, LocalDate birthDate, LocalTime birthTime,
+                              String gender, boolean searchable) {
+        return db.sql("""
+                update chat_account set display_name = :name, birth_date = :birthDate,
+                    birth_time = :birthTime, birth_gender = :gender, consent_at = case
+                        when :searchable then coalesce(consent_at, now())
+                        else null end
+                where username = :user
+                returning username, display_name, birth_date, birth_time, birth_gender, consent_at
+                """).param("user", user).param("name", displayName).param("birthDate", birthDate)
+                .param("birthTime", birthTime).param("gender", gender).param("searchable", searchable)
+                .query(ProfileView.class).single();
+    }
+
+    ProfileView withdraw(String user) {
+        return db.sql("""
+                update chat_account set consent_at = null where username = :user
+                returning username, display_name, birth_date, birth_time, birth_gender, consent_at
+                """).param("user", user).query(ProfileView.class).single();
+    }
+
+    List<ProfileView> directory(String name) {
+        return db.sql("""
+                select username, display_name, birth_date, birth_time, birth_gender, consent_at from chat_account
+                where consent_at is not null and (strpos(lower(username), lower(:term)) > 0
+                    or strpos(lower(coalesce(display_name, '')), lower(:term)) > 0)
+                order by username limit 30
+                """).param("term", name).query(ProfileView.class).list();
+    }
+
+    void retract(String user, long id) {
+        var message = db.sql("""
+                update chat_message set body = '', revoked = true
+                where id = :id and sender = :user and not revoked
+                returning id, sender, recipient, body, sent_at, revoked
+                """).param("id", id).param("user", user).query(Message.class).optional();
+        if (message.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn có thể thu hồi.");
+        broadcast(message.get());
+    }
+
+    private void broadcast(Message message) {
+        connections.forEach((target, recipient) -> {
+            if (!recipient.username().equals(message.sender()) && !recipient.username().equals(message.recipient())) return;
+            if (recipient.active()) deliver(target, message);
+            else close(target, CloseReason.CloseCodes.VIOLATED_POLICY);
+        });
     }
 
     private void close(Session socket, CloseReason.CloseCode code) {
@@ -143,7 +217,9 @@ class CandidateChat {
         }
     }
 
-    record Message(long id, String sender, String recipient, String body, Timestamp sentAt) {}
+    record Message(long id, String sender, String recipient, String body, Timestamp sentAt, boolean revoked) {}
+    record ProfileView(String username, String displayName, LocalDate birthDate, LocalTime birthTime,
+                       String birthGender, Timestamp consentAt) {}
     record Packet(String to, String text) {}
 
     public class ChatSocket extends Endpoint {
@@ -186,12 +262,7 @@ class CandidateChat {
             }
             try {
                 if (packet == null) throw new IllegalArgumentException("Tin nhắn không hợp lệ.");
-                var message = send(connection.username(), packet);
-                connections.forEach((target, recipient) -> {
-                    if (!recipient.username().equals(message.sender()) && !recipient.username().equals(message.recipient())) return;
-                    if (recipient.active()) deliver(target, message);
-                    else close(target, CloseReason.CloseCodes.VIOLATED_POLICY);
-                });
+                broadcast(send(connection.username(), packet));
             } catch (IllegalArgumentException exception) {
                 deliver(socket, Map.of("error", exception.getMessage()));
             } catch (RuntimeException exception) {

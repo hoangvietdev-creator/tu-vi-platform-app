@@ -21,7 +21,6 @@ test('streams the complete calendar search from the active filters', async ({ pa
 
 test('applies the selected leap-month convention in the natal web form', async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Loại lịch').selectOption('lunar')
   await page.getByLabel('Năm', { exact: true }).fill('2023')
   await page.getByLabel('Tháng', { exact: true }).fill('2')

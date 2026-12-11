@@ -26,6 +26,7 @@ policies retain their own supported date range.
   and [2022 comparison](https://lichngaytot.com/tu-vi/han-tam-tai-kim-lau-hoang-oc-2022-304-212954.html).
 
 The six-axis chart is a custom presentation of the recorded major-star dignity
-in Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu and Phúc Đức. Values are capped
-at 10 per axis and averaged for the total. They are separate from the existing
+in Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu and Phúc Đức. Each axis uses the mean of available
+dignities on an ordinal scale from 2 (Hãm) to 10 (Miếu). Axes without a rated
+major star are omitted from the average and marked in the legend. They are separate from the existing
 user-defined weighted score and do not assert outcomes.

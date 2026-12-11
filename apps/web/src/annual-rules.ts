@@ -105,10 +105,14 @@ export function houseAge(birthYear: number, year: number) {
   const firstTai = [5, 2, 11, 8][group]!
   const taiYear = mod(view - firstTai, 12)
   const floor = mod(Math.floor(age / 10) + mod(age, 10) - 1, 6)
+  const goodPalace = [0, 1, 3].includes(floor)
+  const violations = Number(taiYear < 3) + Number(kimLau.has(mod(age, 9))) + Number(!goodPalace)
   return {
-    age, tamTai: taiYear < 3 ? `Năm thứ ${taiYear + 1} của Tam Tai` : 'Không phạm',
+    age, violations,
+    assessment: violations === 0 ? 'Hợp · Được tuổi' : violations === 1 ? 'Phạm nhẹ' : 'Kiêng kỵ · Phạm nặng',
+    tamTai: taiYear < 3 ? `Năm thứ ${taiYear + 1} của Tam Tai` : 'Không phạm',
     kimLau: kimLau.get(mod(age, 9)) ?? 'Không phạm',
     hoangOc: floors[floor],
-    hoangOcCategory: [0, 1, 3].includes(floor) ? 'Cung thuận' : 'Cung kiêng',
+    hoangOcCategory: goodPalace ? 'Cung tốt' : 'Cung xấu',
   }
 }

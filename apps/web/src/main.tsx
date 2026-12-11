@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalendarSearchScreen } from './search'
 import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
@@ -17,6 +17,12 @@ import { FortuneScreen } from './Fortune'
 import { BaziScreen, BoneWeightScreen } from './Calculations'
 import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
 import { ChatScreen } from './Chat'
+import { AccountScreen } from './Account'
+import { useAccount } from './account-api'
+import { HourInput, YearInput } from './DateFields'
+import { LanguageContext, languages, useText } from './language'
+import type { Language } from './language'
+import { currentVietnamYear } from './annual-rules'
 import { NatalInsights } from './NatalInsights'
 import { AnnualCatalog, HouseAgeScreen, ReferenceTables } from './Annual'
 import { LibraryScreen, ComparisonScreen, ExportScreen, HistoryScreen, WorkspaceProvider, useWorkspace } from './workspace'
@@ -24,16 +30,13 @@ import '@tuvi/theme-system/themes.css'
 import './style.css'
 import './atelier.css'
 import './refinements.css'
+import './fonts/fonts.css'
+import './workspace-layout.css'
 
 const themes = [
-  ['jade-gold', 'Mộc · Thanh Long'], ['black-vermilion', 'Hỏa · Phượng Hoàng'],
-  ['porcelain-blue', 'Thủy · Huyền Vũ'], ['ink-wash', 'Kim · Bạch Hổ'], ['antique-paper', 'Thổ · Kỳ Lân'],
-]
-
-const defaultPalaceHeight = 175
-const minPalaceHeight = 120
-const maxPalaceHeight = 420
-type ChartDraft = { birth?: Birth; name?: string; forecastYear?: string; id?: string; note?: string }
+  ['jade-gold', 'Mộc'], ['black-vermilion', 'Hỏa'], ['porcelain-blue', 'Thủy'], ['ink-wash', 'Kim'], ['antique-paper', 'Thổ'],
+] as const
+type ChartDraft = { birth?: Birth; name?: string; forecastYear?: string; id?: string; note?: string; open?: boolean }
 
 interface NavPage { label: string; icon: string; url?: string }
 const navigation: { label: string; pages: NavPage[] }[] = [
@@ -43,7 +46,7 @@ const navigation: { label: string; pages: NavPage[] }[] = [
     { label: 'So sánh lá số', icon: 'compare', url: '/so-sanh' },
   ] },
   { label: 'TRUY XUẤT & TÌM KIẾM', pages: [
-    { label: 'Truy xuất ngược', icon: 'search', url: '/truy-xuat-la-so' },
+    { label: 'Truy xuất', icon: 'search', url: '/truy-xuat-la-so' },
     { label: 'Tra cứu lịch', icon: 'clock', url: '/truy-xuat' },
     { label: 'Tìm kiếm ứng viên', icon: 'person', url: '/ung-vien' },
     { label: 'Ứng viên đã lưu', icon: 'stars', url: '/ung-vien-da-luu' },
@@ -65,31 +68,46 @@ const navigation: { label: string; pages: NavPage[] }[] = [
 ]
 
 function App() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme ?? 'jade-gold')
+  const [locale, setLocale] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem('tuvi-language')
+      return saved && Object.hasOwn(languages, saved) ? saved as Language : 'vi'
+    } catch { return 'vi' }
+  })
+  useEffect(() => {
+    document.documentElement.lang = locale
+    try { localStorage.setItem('tuvi-language', locale) } catch { /* Preference still applies */ }
+  }, [locale])
+  return <LanguageContext.Provider value={locale}><WorkspaceShell locale={locale} setLocale={setLocale}/></LanguageContext.Provider>
+}
+
+function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (locale: Language) => void }) {
+  const t = useText()
+  const { pathname } = useLocation()
+  const account = useAccount().data
+  const [colorTheme, setColorTheme] = useState(document.documentElement.dataset.theme ?? 'jade-gold')
   const [showMenu, setShowMenu] = useState(false)
-  const [night, setNight] = useState(() => {
+  const [isDarkMode, setIsDarkMode] = useState(() => {
     try { return localStorage.getItem('tuvi-luminance') === 'night' } catch { return false }
   })
-  document.documentElement.dataset.luminance = night ? 'night' : 'day'
 
-  function toggleNight() {
-    setNight(!night)
-    try { localStorage.setItem('tuvi-luminance', night ? 'day' : 'night') } catch { /* Preference still applies */ }
-  }
-  const themeName = themes.find(([id]) => id === theme)?.[1]
+  useEffect(() => {
+    const luminance = isDarkMode ? 'night' : 'day'
+    document.documentElement.dataset.luminance = luminance
+    try { localStorage.setItem('tuvi-luminance', luminance) } catch { /* Preference still applies */ }
+  }, [isDarkMode])
 
-  function selectTheme(value: string) {
-    document.documentElement.dataset.theme = value
-    setTheme(value)
-    try { localStorage.setItem('tuvi-theme', value) } catch { /* theme still applies */ }
-  }
+  useEffect(() => {
+    document.documentElement.dataset.theme = colorTheme
+    try { localStorage.setItem('tuvi-theme', colorTheme) } catch { /* Preference still applies */ }
+  }, [colorTheme])
 
-  const themeSelect = <select value={theme} onChange={event => selectTheme(event.target.value)} aria-label="Giao diện">
-    {themes.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-  </select>
+  const routeTitle = navigation.flatMap(group => group.pages).find(page => page.url === pathname)?.label
+    ?? ({ '/tai-khoan': 'Tài khoản', '/xuat-du-lieu': 'In PDF' }[pathname] || 'TuVi Engine')
+  const accountName = account?.displayName || account?.username
 
   function navItem(page: NavPage) {
-    const label = <><Icon name={page.icon} size={14}/><span>{page.label}</span></>
+    const label = <><Icon name={page.icon} size={14}/><span>{t(page.label)}</span></>
     return page.url
       ? <NavLink end key={page.label} to={page.url} onClick={() => setShowMenu(false)}>{label}</NavLink>
       : <span key={page.label} className="unavailable-nav" aria-disabled="true" title="Chưa hỗ trợ">{label}</span>
@@ -99,31 +117,52 @@ function App() {
     <aside className="sidebar">
       <div className="brand-row">
         <NavLink to="/" className="brand" aria-label="Trang lập lá số TuVi Engine 5.0">
-          <Compass size={22}/><span><strong>TuVi Engine 5.0</strong><small>Tam Hợp Phái</small></span>
+          <Compass size={22}/><span><strong>TuVi Engine 5.0</strong></span>
         </NavLink>
       </div>
-      <button type="button" className="mobile-menu" aria-expanded={showMenu} aria-controls="main-navigation"
-        onClick={() => setShowMenu(!showMenu)}>Điều hướng</button>
       <nav id="main-navigation" className={showMenu ? 'menu-open' : undefined} aria-label="Điều hướng chính">
         {navigation.map(({ label, pages }) => <div className="nav-group" key={label}>
-          <h2>{label}</h2>
+          <h2>{t(label)}</h2>
           {pages.map(navItem)}
         </div>)}
         <div className="nav-group">
-          <h2>HỆ THỐNG</h2>
+          <h2>{t('HỆ THỐNG')}</h2>
           {navItem({ label: 'In PDF', icon: 'archive', url: '/xuat-du-lieu' })}
         </div>
       </nav>
     </aside>
     <div className="workspace">
-      <div className="appearance-bar">
-        <button className="appearance-switch" type="button" aria-label="Chế độ đêm" aria-pressed={night} onClick={toggleNight}>
-          <span aria-hidden="true">{night ? '☾' : '☼'}</span>{night ? 'Đêm' : 'Ngày'}</button>
-        {themeSelect}
-      </div>
+      <header className="appearance-bar">
+        <button type="button" className="round-control mobile-menu" aria-label={t('Điều hướng')} aria-expanded={showMenu}
+          aria-controls="main-navigation" onClick={() => setShowMenu(!showMenu)}>☰</button>
+        <h1>{t(routeTitle)}</h1>
+        <button className="round-control color-mode-toggle" type="button" lang="en" aria-label="Dark mode"
+          aria-pressed={isDarkMode} onClick={() => setIsDarkMode(enabled => !enabled)}>
+          <Icon name={isDarkMode ? 'moon' : 'sun'} size={17}/>
+        </button>
+        <label className="round-control compact-select" title={t('Giao diện')}>
+          <Icon name="palette" size={17}/>
+          <select value={colorTheme} onChange={event => setColorTheme(event.target.value)} aria-label={t('Giao diện')}>
+            {themes.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}
+          </select>
+        </label>
+        <label className="round-control compact-select" title={t('Ngôn ngữ')}>
+          <Icon name="globe" size={17}/>
+          <select value={locale} onChange={event => setLocale(event.target.value as Language)} aria-label={t('Ngôn ngữ')}>
+            {Object.entries(languages).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        {account ? <NavLink className="account-link" to="/tai-khoan" aria-label={t('Tài khoản')}>
+          <span className="avatar" aria-hidden="true">{Array.from(accountName ?? '@')[0]?.toLocaleUpperCase(locale)}</span>
+          <span className="account-name"><strong>{accountName}</strong><small>@{account.username}</small></span>
+        </NavLink> : <div className="guest-actions">
+          <NavLink className="secondary-button" to="/tai-khoan?mode=login">{t('Đăng nhập')}</NavLink>
+          <NavLink className="primary-button" to="/tai-khoan?mode=register">{t('Đăng ký')}</NavLink>
+        </div>}
+      </header>
       <main>
         <Routes>
-          <Route path="/" element={<LookupRoute themeName={themeName}/>}/>
+          <Route path="/" element={<LookupRoute/>}/>
           <Route path="/truy-xuat-la-so" element={<ChartSearchScreen/>}/>
           <Route path="/van-han" element={<FortuneScreen/>}/>
           <Route path="/bat-tu" element={<BaziScreen/>}/>
@@ -136,6 +175,7 @@ function App() {
           <Route path="/lich-su" element={<HistoryScreen/>}/>
           <Route path="/xuat-du-lieu" element={<ExportScreen/>}/>
           <Route path="/lich-su-la-so" element={<HistoryScreen chartsOnly key="chart-history"/>}/>
+          <Route path="/tai-khoan" element={<AccountScreen/>}/>
           <Route path="/tin-nhan" element={<ChatScreen/>}/>
           <Route path="/tuoi-lam-nha" element={<HouseAgeScreen/>}/>
           <Route path="/truy-xuat" element={<CalendarSearchScreen/>}/>
@@ -148,25 +188,21 @@ function App() {
   </div>
 }
 
-function LookupRoute({ themeName }: { themeName?: string }) {
+function LookupRoute() {
   const location = useLocation()
   const restore = location.state as ChartDraft | null
-  return <LookupScreen key={location.key} themeName={themeName} restore={restore}/>
+  return <LookupScreen key={location.key} restore={restore}/>
 }
 
-function LookupScreen({ themeName, restore }: {
-  themeName?: string
-  restore: ChartDraft | null
-}) {
+function LookupScreen({ restore }: { restore: ChartDraft | null }) {
+  const t = useText()
   const { saveChart, rememberChart } = useWorkspace()
   const [mode, setMode] = useState<'solar' | 'lunar'>(restore?.birth?.lunarDate ? 'lunar' : 'solar')
   const [date, setDate] = useState(restore?.birth?.date ?? '')
-  const [lunar, setLunar] = useState(restore?.birth?.lunarDate ?? { year: 0, month: 0, day: 0, leap: false })
+  const [lunar, setLunar] = useState(restore?.birth?.lunarDate ?? { year: currentVietnamYear(), month: 0, day: 0, leap: false })
   const [saved, setSaved] = useState('')
-  const [note, setNote] = useState(restore?.note ?? '')
-  const [palaceHeight, setPalaceHeight] = useState(defaultPalaceHeight)
-  const chartFrame = useRef<HTMLDivElement>(null)
-  const dragStart = useRef<{ y: number; height: number } | null>(null)
+  const birthForm = useRef<HTMLFormElement>(null)
+  const opened = useRef(false)
   const lookup = useMutation({
     mutationFn: async ({ endpoint, body, birth, name, forecastYear }: {
       endpoint: 'lookup' | 'solar'; body: object; birth: Birth | null; name: string; forecastYear: string
@@ -199,101 +235,61 @@ function LookupScreen({ themeName, restore }: {
       birth, name: read('name'), forecastYear: read('forecastYear') })
   }
 
+  useEffect(() => {
+    if (restore?.open && !opened.current) {
+      opened.current = true
+      birthForm.current?.requestSubmit()
+    }
+  }, [restore?.open])
   const output = lookup.data
-  const openDetails = Boolean(restore?.name || restore?.forecastYear || restore?.birth?.lunarDate)
   return <section className="natal-page">
-    <div className="page-heading natal-masthead">
-      <div><p>Tam Hợp Phái</p><h1>Lập lá số Tử Vi</h1></div>
-      <svg className="ink-wayfarer" viewBox="0 0 100 57" aria-hidden="true">
-        <path className="ink-ground" d="M1 53c22-7 35-8 64-4l34-2M20 56l62-2m-64-16 9-6 12 4-10 3m37 5 9-7 11 5-8 2"/>
-        <path className="ink-cloak" d="M41 19q6-8 13 1l3 16 7 13q-9 5-25 1l6-11-7 3 4-16-4-4z"/>
-        <path className="ink-figure" d="M36 21l8-7 6-1 12 7c-8 3-19 3-26 1m9 29-2 4h6m6-3 4 3h5M55 30l9 3 4-9m3-10-9 39M47 31l-2 10"/>
-      </svg>
-      <span className="masthead-theme">{themeName}</span>
-    </div>
-    <form className="panel birth-panel" onSubmit={submit} aria-label="Thông tin ngày sinh">
+    <form className="panel birth-panel" ref={birthForm} onSubmit={submit} aria-label="Thông tin ngày sinh">
       <div className="birth-row">
-        {mode === 'solar' ? <label>Ngày sinh
+        {mode === 'solar' ? <label>{t('Ngày sinh')}
           <input name="date" type="date" min={firstDate} max={lastDate} value={date} onChange={e => setDate(e.target.value)} required/>
-        </label> : <fieldset className="lunar-inputs"><legend>Ngày sinh âm lịch</legend>
-          {(['day', 'month', 'year'] as const).map((field, index) => <label key={field}>{['Ngày', 'Tháng', 'Năm'][index]}
-            <input type="number" required min={field === 'year' ? 1989 : 1} max={{ day: 30, month: 12, year: 2049 }[field]}
-              value={lunar[field] || ''} onChange={event => setLunar({ ...lunar, [field]: Number(event.target.value) })}/>
+        </label> : <fieldset className="lunar-inputs"><legend>{t('Ngày sinh âm lịch')}</legend>
+          {(['day', 'month', 'year'] as const).map((field, index) => <label key={field}>{t(['Ngày', 'Tháng', 'Năm'][index]!)}
+            {field === 'year' ? <YearInput name="lunarYear" defaultValue={lunar.year || currentVietnamYear()}
+              min={1989} onYear={year => setLunar({ ...lunar, year })}/> :
+              <input type="number" required min={1} max={field === 'day' ? 30 : 12}
+                value={lunar[field] || ''} onChange={event => setLunar({ ...lunar, [field]: Number(event.target.value) })}/>}
           </label>)}
         </fieldset>}
-        <label>Giờ sinh<input name="time" type="time" defaultValue={restore?.birth?.time}/></label>
-        <label>Giới tính<select name="gender" defaultValue={restore?.birth?.gender ?? ""}>
-          <option value="">Chưa chọn</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option>
+        <label>{t('Giờ sinh')}<HourInput defaultValue={restore?.birth?.time}/></label>
+        <label>{t('Giới tính')}<select name="gender" defaultValue={restore?.birth?.gender ?? ""}>
+          <option value="">{t('Chưa chọn')}</option><option value="MALE">{t('Nam')}</option><option value="FEMALE">{t('Nữ')}</option>
         </select></label>
         <button className="primary-button" type="submit" disabled={lookup.isPending}>
-          {lookup.isPending ? 'Đang tra lịch…' : 'Lập lá số'}
+          {lookup.isPending ? 'Đang tra lịch…' : t('Lập lá số')}
         </button>
       </div>
-      <details className="birth-options" open={openDetails || undefined}>
-        <summary>Thông tin bổ sung</summary>
         <div className="birth-option-fields">
-          <label>Họ tên<input name="name" defaultValue={restore?.name} maxLength={80} autoComplete="off"/></label>
-          <label>Loại lịch<select value={mode} onChange={event => setMode(event.target.value === 'solar' ? 'solar' : 'lunar')}>
-            <option value="solar">Dương lịch</option><option value="lunar">Âm lịch</option>
+          <label>{t('Họ tên')}<input name="name" defaultValue={restore?.name} maxLength={80} autoComplete="off"/></label>
+          <label>{t('Loại lịch')}<select value={mode} onChange={event => setMode(event.target.value === 'solar' ? 'solar' : 'lunar')}>
+            <option value="solar">{t('Dương lịch')}</option><option value="lunar">{t('Âm lịch')}</option>
           </select></label>
           {mode === 'lunar' && <label className="check-label"><input type="checkbox" checked={lunar.leap}
-            onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/>Tháng nhuận</label>}
+            onChange={event => setLunar({ ...lunar, leap: event.target.checked })}/>{t('Tháng nhuận')}</label>}
           <LeapPolicySelect defaultValue={restore?.birth?.leapPolicy}/>
-          <label>Năm xem<input name="forecastYear" defaultValue={restore?.forecastYear} type="number" min="1" max="9999"/></label>
+          <label>{t('Năm xem')}<YearInput name="forecastYear" defaultValue={restore?.forecastYear || currentVietnamYear()} min={1989}/></label>
         </div>
-      </details>
     </form>
-    <div className="chart-toolbar">
-      <div><h2>{output?.chart ? 'Lá số 12 cung' : 'Bố cục 12 cung'}</h2><p id="chart-size-help">Vuốt ngang khi lá số rộng hơn màn hình.</p></div>
-      <div className="chart-size">
-        <label>Chiều cao ô cung <input type="range" min={minPalaceHeight} max={maxPalaceHeight} value={palaceHeight}
-          aria-describedby="chart-size-help" onChange={event => setPalaceHeight(Number(event.target.value))}/></label>
-        <button type="button" className="secondary-button" onClick={() => setPalaceHeight(defaultPalaceHeight)}
-          disabled={palaceHeight === defaultPalaceHeight}>Đặt lại</button>
-      </div>
-    </div>
-    <div className="chart-frame" ref={chartFrame} aria-busy={lookup.isPending}>
-      <Chart result={output?.result} chart={output?.chart} name={output?.name} forecastYear={output?.forecastYear} palaceHeight={palaceHeight}/>
-    </div>
-    <div className="chart-drag" aria-hidden="true"
-      onPointerDown={event => {
-        if (event.button !== 0) return
-        const row = chartFrame.current?.querySelector('.branch-cell')
-        dragStart.current = { y: event.clientY, height: row?.getBoundingClientRect().height ?? palaceHeight }
-        event.currentTarget.setPointerCapture(event.pointerId)
-      }}
-      onPointerMove={event => {
-        if (!dragStart.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return
-        const height = Math.round(dragStart.current.height + (event.clientY - dragStart.current.y) / 4)
-        setPalaceHeight(Math.max(minPalaceHeight, Math.min(maxPalaceHeight, height)))
-      }}
-      onLostPointerCapture={() => { dragStart.current = null }}>
-      <span>Kéo để đổi chiều cao đồng đều</span>
-    </div>
     {lookup.isError && <p className="error chart-note" role="alert">{lookup.error.message}</p>}
-    <p className="chart-note" role="status">
-      {output?.chart ? '' : output?.birth && output.result.day.lunarDate.leap
-        ? 'Đã tra lịch. Chọn quy ước tháng nhuận trong Thông tin bổ sung để lập lá số. '
-        : 'Nhập giờ sinh và giới tính để an cung, an sao. '}
-      {output?.chart && output.result.day.lunarDate.leap && `Tháng dùng để an sao: ${output.chart.effectiveMonth}. `}
-      {saved}
-    </p>
-    <div className="chart-annotations">
-      <section className="panel chart-personal-note">
-        <label htmlFor="chart-personal-note">Ghi chú lá số</label>
-        <textarea id="chart-personal-note" value={note} onChange={event => { setNote(event.target.value); setSaved('') }}
-          placeholder="Ghi lại nguồn giờ sinh, điểm cần đối chiếu…" rows={4} maxLength={2000} aria-describedby="chart-note-help"/>
-        <p id="chart-note-help">Ghi chú đi cùng lá số khi bạn lưu vào kho.</p>
-      </section>
-      <ChartLegend/>
+    <div className="chart-frame" aria-busy={lookup.isPending}>
+      <Chart result={output?.result} chart={output?.chart} name={output?.name} forecastYear={output?.forecastYear}/>
     </div>
+    <ChartLegend/>
+    {output?.birth && !output.chart && output.result.day.lunarDate.leap &&
+      <p className="chart-note" role="status">Chọn quy ước tháng nhuận để lập lá số.</p>}
+    {output?.chart && output.result.day.lunarDate.leap && <p className="chart-note" role="status">Tháng dùng để an sao: {output.chart.effectiveMonth}</p>}
+    {saved && <p role="status">{saved}</p>}
     {output?.chart && output.birth && <div className="chart-actions">
       <button type="button" className="secondary-button" onClick={() =>
-        setSaved(saveChart({ ...output, note: note.trim() }, restore?.id) ? 'Đã lưu trên trình duyệt.' : 'Không lưu được trên trình duyệt này.')}>
-        {restore?.id ? 'Cập nhật lá số' : 'Lưu lá số'}</button>
-      <NavLink className="secondary-button" to="/van-han" state={{ birth: output.birth, forecastYear: output.forecastYear }}>Xem vận hạn</NavLink>
-      <NavLink className="secondary-button" to="/danh-gia" state={{ birth: output.birth }}>Đánh giá</NavLink>
-      <button type="button" className="secondary-button" onClick={() => window.print()}>In PDF</button>
+        setSaved(saveChart({ ...output, note: restore?.note }, restore?.id) ? 'Đã lưu trên trình duyệt.' : 'Không lưu được trên trình duyệt này.')}>
+        {restore?.id ? t('Cập nhật lá số') : t('Lưu lá số')}</button>
+      <NavLink className="secondary-button" to="/van-han" state={{ birth: output.birth, forecastYear: output.forecastYear }}>{t('Xem vận hạn')}</NavLink>
+      <NavLink className="secondary-button" to="/danh-gia" state={{ birth: output.birth }}>{t('Đánh giá')}</NavLink>
+      <button type="button" className="secondary-button" onClick={() => window.print()}>{t('In PDF')}</button>
     </div>}
     {output?.chart && output.birth && <NatalInsights birth={output.birth} day={output.result.day} chart={output.chart}/>}
   </section>
@@ -305,7 +301,6 @@ function StarCatalog() {
     normalizeName(star.name).includes(normalizeName(filter)) || normalizeName(group.label).includes(normalizeName(filter)),
   ) })).filter(group => group.stars.length)
   return <>
-    <div className="page-heading"><div><h1>Danh mục tinh diệu</h1></div></div>
     <label className="catalog-search">Tìm tên hoặc nhóm sao<input type="search" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Ví dụ: Tử Vi, Lục Cát"/></label>
     {groups.length === 0 && <p role="status">Không tìm thấy tinh diệu phù hợp.</p>}
     <div className="catalog-grid">{groups.map(group => <section className="panel catalog-group" key={group.label}>

@@ -24,6 +24,18 @@ class BaziEngineTest {
     }
 
     @Test
+    void addsVerifiedGrowthVoidAndLuckWithoutChangingTheFourPillars() {
+        var result = engine.calculate(LocalDate.of(1998, 6, 15), LocalTime.of(12, 30), true);
+        assertThat(result.pillars()).extracting(BaziEngine.Pillar::napAm)
+                .containsExactly("Thành Đầu Thổ", "Thiên Thượng Hỏa", "Trường Lưu Thủy", "Thiên Thượng Hỏa");
+        assertThat(result.pillars()).extracting(BaziEngine.Pillar::lifeStage)
+                .containsExactly("Mộc Dục", "Tuyệt", "Thai", "Tuyệt");
+        assertThat(result.pillars().get(0).voidBranches()).containsExactly("Thân", "Dậu");
+        assertThat(result.luck().starts().toLocalDate()).isEqualTo(LocalDate.of(2005, 10, 25));
+        assertThat(result.luck().periods().getFirst().canChi()).isEqualTo("Kỷ Mùi");
+    }
+
+    @Test
     void switchesBothYearAndMonthAtLapXuan() {
         LocalDate date = LocalDate.of(2025, 2, 3);
         var before = engine.calculate(date, LocalTime.of(20, 0));

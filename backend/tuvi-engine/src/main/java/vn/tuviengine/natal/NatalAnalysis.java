@@ -165,6 +165,7 @@ public final class NatalAnalysis {
                 case TRIET -> target == layout.triet() || target == layout.triet() + 1;
                 case LIFE_STAGE -> layout.lifeStage(target).equals(rule.value());
                 case BODY -> target == layout.body();
+                case PALACE -> NatalEngine.PALACE_NAMES.get(NatalEngine.branch(target - layout.life())).equals(rule.value());
             };
             return matched == null ? null : matched != rule.negate();
         }
@@ -201,7 +202,7 @@ public final class NatalAnalysis {
     private static IllegalArgumentException invalid(String message) { return new IllegalArgumentException(message); }
 
     public enum Mode { ALL, ANY }
-    public enum Kind { STAR, EMPTY_MAJOR, TUAN, TRIET, LIFE_STAGE, BODY }
+    public enum Kind { STAR, EMPTY_MAJOR, TUAN, TRIET, LIFE_STAGE, BODY, PALACE }
 
     public record Condition(Integer branch, Integer palaceIndex, Kind kind, String value, String dignity, boolean negate) {
         public void validate() {
@@ -214,6 +215,10 @@ public final class NatalAnalysis {
                     if (!NatalStars.hasStar(value) || (dignity != null && !List.of("M", "V", "Đ", "B", "H").contains(dignity))) {
                         throw invalid("Tinh diệu hoặc trạng thái tinh diệu chưa được hỗ trợ.");
                     }
+                }
+                case PALACE -> {
+                    if (branch == null || value == null || !NatalEngine.PALACE_NAMES.contains(value) || dignity != null)
+                        throw invalid("Chọn tên cung tại một địa chi cố định.");
                 }
                 case LIFE_STAGE -> {
                     if (!NatalEngine.hasLifeStage(value) || dignity != null) throw invalid("Trạng thái Trường Sinh không hợp lệ.");
@@ -235,6 +240,7 @@ public final class NatalAnalysis {
                 case TRIET -> contains(chart.triet(), index);
                 case LIFE_STAGE -> palace.lifeStage().equals(value);
                 case BODY -> palace.body();
+                case PALACE -> NatalEngine.PALACE_NAMES.get(palace.palaceIndex()).equals(value);
             };
             return matches != negate;
         }

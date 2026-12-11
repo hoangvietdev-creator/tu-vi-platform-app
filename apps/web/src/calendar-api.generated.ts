@@ -358,7 +358,7 @@ export interface components {
             branch?: number | null;
             palaceIndex?: number | null;
             /** @enum {unknown} */
-            kind: "STAR" | "EMPTY_MAJOR" | "TUAN" | "TRIET" | "LIFE_STAGE" | "BODY";
+            kind: "STAR" | "EMPTY_MAJOR" | "TUAN" | "TRIET" | "LIFE_STAGE" | "BODY" | "PALACE";
             value?: string | null;
             /** @enum {unknown} */
             dignity?: "M" | "V" | "Đ" | "B" | "H" | null;
@@ -458,6 +458,21 @@ export interface components {
             solarTerm: string;
             /** Format: date-time */
             termStart: string;
+            /** Format: date */
+            date: string;
+            time: string;
+            lunarDate: components["schemas"]["LunarDate"];
+            luck: null | {
+                starts: string;
+                forward: boolean;
+                periods: {
+                    canChi: string;
+                    fromYear: number;
+                    throughYear: number;
+                    fromAge: number;
+                    throughAge: number;
+                }[];
+            };
             pillars: {
                 name: string;
                 stem: string;
@@ -465,7 +480,11 @@ export interface components {
                 stemElement: string;
                 branchElement: string;
                 yang: boolean;
+                branchYang: boolean;
                 tenGod: string;
+                napAm: string;
+                lifeStage: string;
+                voidBranches: string[];
                 hidden: {
                     stem: string;
                     element: string;
@@ -764,7 +783,17 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: components["requestBodies"]["GregorianDateTime"];
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    time: string;
+                    /** @description Optional gender input for calculating Đại vận. */
+                    male?: boolean;
+                };
+            };
+        };
         responses: {
             /** @description Four Pillars, hidden stems and Ten Gods */
             200: {

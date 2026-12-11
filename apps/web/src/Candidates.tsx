@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { getChat, useAccount } from './account-api'
+import type { Profile } from './account-api'
 import type { FormEvent } from 'react'
 import { NavLink } from 'react-router'
 import { branches, dateLabel } from './api'
@@ -22,6 +25,7 @@ function matches(chart: NatalChart, test: Condition) {
     case 'STAR': result = palace.stars.some(star => star.name === test.value && (!test.dignity || star.dignity === test.dignity)); break
     case 'EMPTY_MAJOR': result = palace.stars.every(star => star.group !== 'major'); break
     case 'BODY': result = palace.body; break
+    case 'PALACE': result = palaceNames[palace.palaceIndex] === test.value; break
     case 'LIFE_STAGE': result = palace.lifeStage === test.value; break
     case 'TUAN': result = inside(chart.tuan.firstBranch, chart.tuan.secondBranch); break
     case 'TRIET': result = inside(chart.triet.firstBranch, chart.triet.secondBranch); break
@@ -43,20 +47,9 @@ function description(condition: Condition) {
   return [condition.branch === null ? palaceNames[condition.palaceIndex!] : branches[condition.branch],
     condition.negate ? 'Phủ định' : '', condition.value ?? ({
       BODY: 'Thân cư', TUAN: 'Tuần', TRIET: 'Triệt', EMPTY_MAJOR: 'Vô Chính Diệu',
-      LIFE_STAGE: 'Trường Sinh', STAR: 'Tinh diệu',
+      LIFE_STAGE: 'Trường Sinh', STAR: 'Tinh diệu', PALACE: 'Tên cung',
     }[condition.kind]), condition.dignity].filter(Boolean).join(' · ')
 }
-
-const demoBirths: { name: string; birth: Birth }[] = [
-  { name: 'Mẫu · Lan Chi', birth: { date: '1992-08-17', time: '07:10', gender: 'FEMALE' } },
-  { name: 'Mẫu · Minh An', birth: { date: '1998-06-15', time: '12:30', gender: 'MALE' } },
-  { name: 'Mẫu · Quỳnh Lam', birth: { date: '1994-03-12', time: '19:20', gender: 'FEMALE' } },
-  { name: 'Mẫu · Hoài Sơn', birth: { date: '2000-03-23', time: '23:30', gender: 'MALE' } },
-  { name: 'Mẫu · Hải Yến', birth: { date: '1996-12-09', time: '14:40', gender: 'FEMALE' } },
-  { name: 'Mẫu · Nhật Vũ', birth: { date: '2002-10-15', time: '04:20', gender: 'MALE' } },
-  { name: 'Mẫu · Bảo Ngọc', birth: { date: '2004-09-13', time: '12:00', gender: 'FEMALE' } },
-  { name: 'Mẫu · Đức Lâm', birth: { date: '1999-11-04', time: '05:30', gender: 'MALE' } },
-]
 
 export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean }) {
   const rules = useRules()
@@ -65,31 +58,40 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
   const [search, setSearch] = useState('')
   const [criteria, setCriteria] = useState<Ranking>()
   const [feedback, setFeedback] = useState('')
-  const [loadingDemo, setLoadingDemo] = useState(false)
-  const eligible = charts.filter(chart => chart.consentAt && chart.ruleVersion === rules.data?.version)
+  const [minimum, setMinimum] = useState(0)
+  const [directorySearch, setDirectorySearch] = useState('')
+  const account = useAccount().data
+  const directory = useQuery({
+    queryKey: ['directory', account?.username, directorySearch],
+    enabled: Boolean(account) && !shortlist,
+    queryFn: ({ signal }) => getChat<Profile[]>('directory?name=' + encodeURIComponent(directorySearch), { signal }),
+    staleTime: 0,
+  })
+  const participants = charts.filter(chart => !chart.id.startsWith('demo-') && !chart.id.startsWith('account:'))
+  const eligible = participants.filter(chart => chart.consentAt && chart.ruleVersion === rules.data?.version)
   const filtered = (item: SavedChart) => normalizeName(item.label).includes(normalizeName(search))
-  const ranked = criteria ? rank(eligible.filter(filtered), criteria) : []
-  const saved = charts.filter(chart => chart.consentAt && chart.shortlisted)
-
-  async function loadDemo() {
-    setLoadingDemo(true)
-    setFeedback('')
-    try {
-      const evaluated = await Promise.all(demoBirths.map(async ({ name, birth }, index): Promise<SavedChart> => {
-        const result = await chartRequest<NatalResult>('natal', birth)
-        if (!result.chart) throw new Error('Chưa tạo được lá số mẫu.')
-        const savedAt = new Date().toISOString()
-        return { id: 'demo-' + index, name, label: name, savedAt, birth, result, chart: result.chart,
-          ruleVersion: result.ruleVersion, forecastYear: '', consentAt: savedAt }
-      }))
-      setFeedback(changeCharts(items => [...items, ...evaluated.filter(item => !items.some(old => old.id === item.id))])
-        ? 'Đã nạp tám hồ sơ hư cấu để kiểm tra xếp hạng.' : 'Không lưu được hồ sơ mẫu.')
-    } catch (failure) {
-      setFeedback(failure instanceof Error ? failure.message : 'Không nạp được hồ sơ mẫu.')
-    } finally {
-      setLoadingDemo(false)
-    }
-  }
+  const evaluations = useQuery({
+    queryKey: ['directory-charts', directory.data, criteria],
+    enabled: Boolean(account) && !shortlist && Boolean(directory.data?.length && criteria),
+    queryFn: async ({ signal }) => {
+      const results: SavedChart[] = []
+      const profiles = directory.data ?? []
+      for (let index = 0; index < profiles.length; index += 4) {
+        const batch = await Promise.all(profiles.slice(index, index + 4).map(async entry => {
+          if (!entry.birthDate || !entry.birthTime || !entry.birthGender || !entry.consentAt) return null
+          const birth: Birth = { date: entry.birthDate, time: entry.birthTime.slice(0, 5), gender: entry.birthGender }
+          const result = await chartRequest<NatalResult>('natal', birth, signal)
+          return result.chart ? { id: 'account:' + entry.username, name: entry.displayName || entry.username,
+            label: entry.displayName || entry.username, birth, result, chart: result.chart, ruleVersion: result.ruleVersion,
+            forecastYear: '', savedAt: '', consentAt: entry.consentAt } : null
+        }))
+        for (const item of batch) if (item) results.push(item)
+      }
+      return results
+    },
+  })
+  const ranked = criteria ? rank([...eligible.filter(filtered), ...evaluations.data ?? []], criteria) : []
+  const saved = participants.filter(chart => chart.consentAt && chart.shortlisted)
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -123,8 +125,6 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
   }
 
   return <>
-    <div className="page-heading"><h1>{shortlist ? 'Ứng viên đã lưu' : 'Tìm kiếm ứng viên'}</h1>
-      <p>Hồ sơ lưu trên trình duyệt, chỉ đối chiếu hồ sơ đã đồng ý. Không dùng để ra quyết định tuyển dụng, tín dụng hoặc quyết định hệ trọng.</p></div>
     {feedback && <p role="status">{feedback}</p>}
     {shortlist ? <section className="panel search-panel">
       {!saved.length ? <p>Chưa có ứng viên đã lưu. <NavLink to="/ung-vien">Tìm kiếm ứng viên</NavLink></p> :
@@ -133,13 +133,28 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
           <button className="secondary-button" onClick={() => save(chart, false)}>Bỏ lưu</button></li>)}</ul>}
     </section> : <>
       <section className="panel search-panel">
-        <h2>Hồ sơ tham gia</h2>
-        <div className="chart-actions"><button className="secondary-button" type="button" disabled={loadingDemo}
-          onClick={() => void loadDemo()}>{loadingDemo ? 'Đang lập lá số mẫu…' : 'Nạp 8 hồ sơ mẫu'}</button>
-          <NavLink className="secondary-button" to="/tin-nhan">Nhắn tin với ứng viên</NavLink></div>
+        <h2>Danh sách hồ sơ</h2>
+        {account ? <form className="directory-search" onSubmit={event => {
+          event.preventDefault()
+          setDirectorySearch(search.trim())
+          if (directorySearch === search.trim()) void directory.refetch()
+        }}>
+          <label>Tìm theo họ tên hoặc tên tài khoản<input type="search" value={search} onChange={event => setSearch(event.target.value)} maxLength={80}/></label>
+          <button className="primary-button" type="submit">Tìm hồ sơ</button>
+        </form> : <NavLink to="/tai-khoan">Đăng nhập để tìm hồ sơ đã đồng ý tra cứu</NavLink>}
+        {directory.error && <p className="error" role="alert">{directory.error.message}</p>}
+        {directory.data?.length === 0 && <p>Chưa tìm thấy tài khoản cho phép tra cứu.</p>}
+        {directory.data?.map(user => <article className="candidate-row" key={user.username}>
+          <div><strong>{user.displayName || '@' + user.username}</strong><small>@{user.username}</small></div>
+          {user.birthDate && user.birthTime && user.birthGender && <NavLink className="secondary-button" to="/"
+            state={{ name: user.displayName || user.username, open: true,
+              birth: { date: user.birthDate, time: user.birthTime.slice(0, 5), gender: user.birthGender } }}>Lập lá số</NavLink>}
+          {user.username !== account?.username && <NavLink className="secondary-button" to={`/tin-nhan?voi=${user.username}`}>Nhắn tin</NavLink>}
+        </article>)}
+        <h2>Hồ sơ trong kho</h2>
         <label className="catalog-search">Tìm tên ứng viên<input type="search" value={search} onChange={event => setSearch(event.target.value)}/></label>
-        {!charts.length && <p>Chưa có hồ sơ. <NavLink to="/kho-la-so">Mở kho lá số</NavLink></p>}
-        {charts.filter(filtered).map(chart => <div className="chart-actions" key={chart.id}>
+        {!participants.length && <p>Chưa có hồ sơ. <NavLink to="/kho-la-so">Mở kho lá số</NavLink></p>}
+        {participants.filter(filtered).map(chart => <div className="chart-actions" key={chart.id}>
           <span>{chart.label} · {dateLabel(chart.result.day.solarDate)}</span>
           <button type="button" className="secondary-button" onClick={() => changeConsent(chart, !chart.consentAt)}>
             {chart.consentAt ? 'Rút đồng ý' : 'Ghi nhận đồng ý'}</button>
@@ -150,7 +165,9 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
       {rules.data && <form className="panel search-panel search-results" onSubmit={submit}>
         <h2>Điều kiện xếp hạng</h2>
         {Array.from({ length: count }, (_, index) => <ConditionFields key={index} rules={rules.data!} index={index} ranking/>)}
-        <label>Ngưỡng tương đồng (%)<input name="minimum" type="number" min="0" max="100" defaultValue={0} required/></label>
+        <label className="match-range">Ngưỡng tương đồng (%) <output>{minimum}%</output>
+          <input name="minimum" type="range" min="0" max="100" value={minimum} onChange={event => setMinimum(Number(event.target.value))}/>
+        </label>
         <div className="chart-actions">
           <button className="secondary-button" type="button" disabled={count >= 12} onClick={() => setCount(count + 1)}>Thêm điều kiện</button>
           {count > 1 && <button className="secondary-button" type="button" onClick={() => setCount(count - 1)}>Bỏ điều kiện cuối</button>}
@@ -159,13 +176,15 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
       </form>}
       {criteria && <section className="panel search-panel search-results">
         <h2>Kết quả xếp hạng</h2>
-        {!ranked.length && <p>Không có hồ sơ phù hợp.</p>}
+        {evaluations.isFetching && <p role="status">Đang đối chiếu lá số đã công khai…</p>}
+        {evaluations.error && <p className="error" role="alert">{evaluations.error.message}</p>}
+        {!ranked.length && !evaluations.isFetching && <p>Không có hồ sơ phù hợp.</p>}
         {ranked.map(item => <article key={item.chart.id}>
           <h3>{item.chart.label} · {item.similarity.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%</h3>
-          <NavLink to="/" state={{ birth: item.chart.birth, name: item.chart.name }}>Đối chiếu lá số</NavLink>
+          <NavLink to="/" state={{ birth: item.chart.birth, name: item.chart.name, open: true }}>Đối chiếu lá số</NavLink>
           <ul>{item.evidence.map((rule, index) => <li key={index}>{description(rule.condition)} · {rule.matched ? 'Khớp' : 'Không khớp'}</li>)}</ul>
-          <button className="secondary-button" type="button" onClick={() => save(item.chart, !item.chart.shortlisted)}>
-            {item.chart.shortlisted ? 'Bỏ lưu' : 'Lưu ứng viên'}</button>
+          {!item.chart.id.startsWith('account:') && <button className="secondary-button" type="button" onClick={() => save(item.chart, !item.chart.shortlisted)}>
+            {item.chart.shortlisted ? 'Bỏ lưu' : 'Lưu ứng viên'}</button>}
         </article>)}
       </section>}
     </>}

@@ -163,7 +163,16 @@ paths:
     post:
       operationId: calculateBazi
       requestBody:
-        $ref: '#/components/requestBodies/GregorianDateTime'
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, time]
+              properties:
+                date: { type: string, format: date }
+                time: { type: string }
+                male: { type: boolean, description: Optional gender input for calculating Đại vận. }
       responses:
         '200':
           description: Four Pillars, hidden stems and Ten Gods
@@ -456,7 +465,7 @@ components:
       properties:
         branch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
         palaceIndex: { type: [integer, 'null'], minimum: 0, maximum: 11 }
-        kind: { enum: [STAR, EMPTY_MAJOR, TUAN, TRIET, LIFE_STAGE, BODY] }
+        kind: { enum: [STAR, EMPTY_MAJOR, TUAN, TRIET, LIFE_STAGE, BODY, PALACE] }
         value: { type: [string, 'null'] }
         dignity: { enum: [M, V, Đ, B, H, null] }
         negate: { type: boolean }
@@ -586,19 +595,41 @@ components:
         group: { type: string }
     BaziResult:
       type: object
-      required: [ruleVersion, policyVersion, solarTerm, termStart, pillars]
+      required: [ruleVersion, policyVersion, solarTerm, termStart, date, time, lunarDate, luck, pillars]
       properties:
         ruleVersion: { type: string }
         policyVersion: { type: string }
         solarTerm: { type: string }
         termStart: { type: string, format: date-time }
+        date: { type: string, format: date }
+        time: { type: string }
+        lunarDate: { $ref: '#/components/schemas/LunarDate' }
+        luck:
+          anyOf:
+            - type: 'null'
+            - type: object
+              required: [starts, forward, periods]
+              properties:
+                starts: { type: string }
+                forward: { type: boolean }
+                periods:
+                  type: array
+                  items:
+                    type: object
+                    required: [canChi, fromYear, throughYear, fromAge, throughAge]
+                    properties:
+                      canChi: { type: string }
+                      fromYear: { type: integer }
+                      throughYear: { type: integer }
+                      fromAge: { type: integer }
+                      throughAge: { type: integer }
         pillars:
           type: array
           minItems: 4
           maxItems: 4
           items:
             type: object
-            required: [name, stem, branch, stemElement, branchElement, yang, tenGod, hidden]
+            required: [name, stem, branch, stemElement, branchElement, yang, branchYang, tenGod, napAm, lifeStage, voidBranches, hidden]
             properties:
               name: { type: string }
               stem: { type: string }
@@ -606,7 +637,11 @@ components:
               stemElement: { type: string }
               branchElement: { type: string }
               yang: { type: boolean }
+              branchYang: { type: boolean }
               tenGod: { type: string }
+              napAm: { type: string }
+              lifeStage: { type: string }
+              voidBranches: { type: array, items: {type: string} }
               hidden:
                 type: array
                 items:

@@ -133,7 +133,6 @@ export function LibraryScreen() {
     setFeedback(changeCharts(update) ? success : 'Không cập nhật được dữ liệu trình duyệt.')
   }
   return <>
-    <div className="page-heading"><h1>Kho lá số</h1><p>Lá số đã lưu riêng trên trình duyệt này, kèm phiên bản quy tắc tại lúc lập.</p></div>
     <section className="panel search-panel">
       <label className="catalog-search">Tìm lá số<input type="search" value={filter} onChange={event => setFilter(event.target.value)}/></label>
       {items.length ? <div className="table-scroll"><table>
@@ -176,7 +175,6 @@ export function ComparisonScreen() {
   const [selected, select] = useState<string[]>(initial ? [initial] : [])
   const chosen = charts.filter(chart => selected.includes(chart.id))
   return <>
-    <div className="page-heading"><h1>So sánh lá số</h1><p>Chọn từ hai đến bốn lá số đã lưu.</p></div>
     <section className="panel search-panel">
       {charts.length === 0 && <p>Chưa có lá số đã lưu. <NavLink to="/">Lập lá số</NavLink></p>}
       {charts.map(chart => <label className="comparison-option" key={chart.id}>
@@ -207,32 +205,30 @@ export function HistoryScreen({ chartsOnly = false }: { chartsOnly?: boolean }) 
   const { history, natalHistory, chartHistory, removeSearch, removeNatalSearch, removeChartVisit } = useWorkspace()
   const [feedback, setFeedback] = useState('')
   return <>
-    <div className="page-heading"><h1>{chartsOnly ? 'Lịch sử lá số' : 'Lịch sử truy xuất'}</h1></div>
-    <section className="panel search-panel">
-      {!chartsOnly ? <>
+    {!chartsOnly ? <div className="search-history-grid"><section className="panel search-panel">
       <h2>Truy xuất lịch</h2>
       {history.length === 0 ? <p>Chưa có truy vấn lịch đã lưu.</p> : <ul className="saved-searches">
         {history.map(item => <li key={item.id}>{dateLabel(item.filters.from)} – {dateLabel(item.filters.through)}{' '}
           <NavLink className="secondary-button" to="/truy-xuat" state={{ filters: item.filters }}>Mở lại</NavLink>{' '}
           <button type="button" className="secondary-button" onClick={() => setFeedback(removeSearch(item.id) ? 'Đã xóa.' : 'Không xóa được.')}>Xóa</button></li>)}
       </ul>}
+      </section><section className="panel search-panel">
       <h2>Truy xuất lá số và Cân Xương</h2>
       {natalHistory.length === 0 ? <p>Chưa có truy vấn lá số đã lưu.</p> : <ul className="saved-searches">
         {natalHistory.map(item => <li key={item.id}>{dateLabel(item.filters.from)} – {dateLabel(item.filters.through)}{' '}
           <NavLink className="secondary-button" to="/truy-xuat-la-so" state={{ chartFilters: item.filters }}>Mở lại lá số</NavLink>{' '}
           <button type="button" className="secondary-button" onClick={() => setFeedback(removeNatalSearch(item.id) ? 'Đã xóa.' : 'Không xóa được.')}>Xóa</button></li>)}
       </ul>}
-      </> : <>
+      </section></div> : <section className="panel search-panel">
         <p>Lá số đã lập gần đây trên trình duyệt này.</p>
         {chartHistory.length === 0 ? <p>Chưa có lá số trong lịch sử.</p> : <ul className="saved-searches">
           {chartHistory.map(item => <li key={item.id}>{item.name || 'Lá số'} · {dateLabel(item.date)}{' '}
-            <NavLink className="secondary-button" to="/" state={{ birth: item.birth, name: item.name, forecastYear: item.forecastYear }}>Mở lại</NavLink>{' '}
+            <NavLink className="secondary-button" to="/" state={{ birth: item.birth, name: item.name, forecastYear: item.forecastYear, open: true }}>Mở lại</NavLink>{' '}
             <button type="button" className="secondary-button" onClick={() => setFeedback(removeChartVisit(item.id) ? 'Đã xóa.' : 'Không xóa được.')}>Xóa</button>
           </li>)}
         </ul>}
-      </>}
+      </section>}
       {feedback && <p role="status">{feedback}</p>}
-    </section>
   </>
 }
 

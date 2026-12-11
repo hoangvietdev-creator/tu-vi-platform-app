@@ -1,18 +1,22 @@
 import { useState } from 'react'
-import type { FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { branches, dateLabel } from './api'
 import { normalizeName } from './catalog'
 import type { Gender } from './natal'
+import { YearInput } from './DateFields'
 import { animals, annualRow, birthYearRange, currentVietnamYear, firstAnnualDay, fortunes, houseAge, limitAges, limitNames,
   lunarYearFor, maxAnnualYear, minAnnualYear, starCycle, yearPair } from './annual-rules'
 
 export { currentVietnamYear } from './annual-rules'
 
-export function AnnualResults({ birthYear, gender, currentYear, selectedYear }: {
-  birthYear: number; gender: Gender; currentYear: number; selectedYear?: number
+export function AnnualResults({ birthYear, gender, currentYear, selectedYear, onSelectYear }: {
+  birthYear: number; gender: Gender; currentYear: number; selectedYear?: number; onSelectYear?: (year: number) => void
 }) {
   const [year, setYear] = useState(selectedYear ?? currentYear)
+  function chooseYear(value: number) {
+    setYear(value)
+    onSelectYear?.(value)
+  }
   const result = annualRow(birthYear, year, gender)
   const span = birthYearRange(birthYear)
   const beginning = Math.max(minAnnualYear, currentYear - 10)
@@ -39,9 +43,9 @@ export function AnnualResults({ birthYear, gender, currentYear, selectedYear }: 
         <thead><tr><th>Năm</th><th>Can Chi</th><th>Tuổi mụ</th><th>Sao</th><th>Hạn</th><th>Vận niên</th></tr></thead>
         <tbody>{years.map(item => {
           const row = annualRow(birthYear, item, gender)
-          return <tr key={item} className={item === year ? 'timeline-current' : undefined} onClick={() => setYear(item)}>
+          return <tr key={item} className={item === year ? 'timeline-current' : undefined} onClick={() => chooseYear(item)}>
             <td><button className="secondary-button" type="button" aria-pressed={item === year}
-              onClick={() => setYear(item)}>{item}</button></td>
+              onClick={event => { event.stopPropagation(); chooseYear(item) }}>{item}</button></td>
             <td>{row.canChi}</td><td>{row.age > 0 ? row.age : '—'}</td><td>{row.star ?? '—'}</td><td>{row.limit ?? '—'}</td><td>{row.fortune ?? '—'}</td>
           </tr>
         })}</tbody>
@@ -50,44 +54,10 @@ export function AnnualResults({ birthYear, gender, currentYear, selectedYear }: 
   </>
 }
 
-export function AnnualForm({ initialDate, initialGender, initialYear }: { initialDate?: string; initialGender?: Gender; initialYear?: string }) {
-  const [selection, setSelection] = useState<{ birth: number; gender: Gender; year: number }>()
-  const [error, setError] = useState('')
-  const currentYear = currentVietnamYear()
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const birth = lunarYearFor(String(data.get('birthday')))
-    const year = Number(data.get('annual-year'))
-    if (birth === undefined || year < birth) {
-      setError('Năm xem phải từ năm sinh âm lịch trở đi.')
-      return
-    }
-    setError('')
-    setSelection({ birth, year, gender: data.get('annual-gender') === 'FEMALE' ? 'FEMALE' : 'MALE' })
-  }
-  return <>
-    <form className="panel search-panel silk-panel" onSubmit={submit}>
-      <h2>Sao hạn &amp; vận niên</h2>
-      <div className="search-fields">
-        <label>Ngày sinh để xem sao hạn<input name="birthday" type="date" required min={firstAnnualDay} max="2049-12-31" defaultValue={initialDate}/></label>
-        <label>Nam / nữ mạng<select name="annual-gender" defaultValue={initialGender ?? 'MALE'}><option value="MALE">Nam</option><option value="FEMALE">Nữ</option></select></label>
-        <label>Năm xem sao hạn<input name="annual-year" type="number" min={minAnnualYear} max={maxAnnualYear}
-          defaultValue={initialYear || currentYear} required/></label>
-      </div>
-      <button className="primary-button" type="submit">Tính niên vận</button>
-    </form>
-    {error && <p className="error" role="alert">{error}</p>}
-    {selection && <AnnualResults key={`${selection.birth}-${selection.gender}-${selection.year}`} birthYear={selection.birth}
-      gender={selection.gender} currentYear={currentYear} selectedYear={selection.year}/>}
-  </>
-}
-
 export function HouseAgeScreen() {
   const [selection, setSelection] = useState<{ birth: number; year: number }>()
   const [error, setError] = useState('')
   return <>
-    <div className="page-heading"><h1>Tính tuổi làm nhà</h1></div>
     <form className="panel search-panel silk-panel" onSubmit={event => {
       event.preventDefault()
       const data = new FormData(event.currentTarget)
@@ -99,7 +69,7 @@ export function HouseAgeScreen() {
     }}>
       <div className="search-fields">
         <label>Ngày sinh dương lịch<input type="date" name="birthday" min={firstAnnualDay} max="2049-12-31" required/></label>
-        <label>Năm dự kiến<input type="number" name="year" min={minAnnualYear} max={maxAnnualYear} defaultValue={currentVietnamYear()} required/></label>
+        <label>Năm dự kiến<YearInput name="year" defaultValue={currentVietnamYear()}/></label>
       </div>
       <button className="primary-button" type="submit">Xem tuổi làm nhà</button>
       {error && <p className="error" role="alert">{error}</p>}
@@ -107,12 +77,13 @@ export function HouseAgeScreen() {
     {selection && <section className="panel search-panel search-results silk-panel">
       <h2>Tuổi {yearPair(selection.birth).label} xem năm {selection.year}</h2>
       <div className="table-scroll"><table>
-        <thead><tr><th>Năm</th><th>Tuổi mụ</th><th>Tam Tai</th><th>Kim Lâu</th><th>Hoang Ốc</th></tr></thead>
+        <thead><tr><th>Năm</th><th>Tuổi mụ</th><th>Tam Tai</th><th>Kim Lâu</th><th>Hoang Ốc</th><th>Cung tốt/xấu</th><th>Số điều phạm</th><th>Đánh giá</th></tr></thead>
         <tbody>{Array.from({ length: Math.min(5, maxAnnualYear - selection.year + 1) }, (_, index) => {
           const year = selection.year + index
           const row = houseAge(selection.birth, year)
           return <tr key={year}><th scope="row">{year} · {yearPair(year).label}</th><td>{row.age}</td>
-            <td>{row.tamTai}</td><td>{row.kimLau}</td><td>{row.hoangOc} · {row.hoangOcCategory}</td></tr>
+            <td>{row.tamTai}</td><td>{row.kimLau}</td><td>{row.hoangOc}</td><td>{row.hoangOcCategory}</td><td>{row.violations}/3</td>
+            <td><strong className="house-assessment" data-violations={row.violations}>{row.assessment}</strong></td></tr>
         })}</tbody>
       </table></div>
     </section>}
@@ -169,7 +140,7 @@ export function ReferenceTables() {
       <h2>Bát Tự · Tiết khí và Tứ trụ</h2>
       <p>Trụ năm lấy Lập Xuân. Trụ tháng đổi ở tiết đầu tháng. Trụ ngày theo ngày dân sự UTC+07:00. Can giờ được tính từ can ngày và địa chi giờ. Kết quả ghi can chi của từng trụ, âm dương can, hành can/chi, Tàng Can và Thập Thần theo can ngày.</p>
       <h2>Đánh giá cấu hình lá số</h2>
-      <p>Sáu trục lần lượt dùng Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu và Phúc Đức. Mỗi chính tinh cộng M = 5, V = 4, Đ = 3, B = 2, H = 1. Cung chưa có độ sáng được ghi nhận 0. Mỗi trục tối đa 10 điểm. Tổng hợp là trung bình sáu trục. Điểm tùy chỉnh được tính riêng theo trọng số nhập.</p>
+      <p>Sáu trục lần lượt dùng Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu và Phúc Đức. Chính tinh có độ sáng dùng M = 10, V = 8, Đ = 6, B = 4, H = 2. Mỗi cung lấy trung bình các sao có dữ liệu. Tổng hợp chỉ lấy trung bình các cung có điểm. Điểm tùy chỉnh được tính riêng theo trọng số nhập.</p>
     </section>
     <section className="panel search-panel search-results silk-panel">
       <h2>Niên vận &amp; tuổi làm nhà</h2>

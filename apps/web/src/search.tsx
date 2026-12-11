@@ -1,7 +1,7 @@
 import { SearchExport } from './SearchExport'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { NavLink, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { useWorkspace } from './workspace'
 import type { CalendarFilters } from './workspace'
 import { useQuery } from '@tanstack/react-query'
@@ -48,7 +48,6 @@ export function CalendarSearchScreen() {
 
   const page = query.data?.page
   return <>
-    <div className="page-heading"><div><h1>Truy xuất ngược</h1><p>Tìm ngày theo âm lịch và địa chi.</p><NavLink to="/truy-xuat-la-so">Tìm theo cung và tinh diệu</NavLink></div></div>
     <section className="panel search-panel">
       <div className="panel-heading"><span className="icon-frame"><Icon name="search"/></span><div><h2>Điều kiện truy xuất</h2><p>Các điều kiện đã chọn phải đồng thời thỏa mãn.</p></div></div>
       <form onSubmit={submit}>

@@ -1,21 +1,28 @@
+import { useText } from './language'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useLocation } from 'react-router'
 import { branches, firstDate, lastDate, lunarLabel } from './api'
 import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
+import { HourInput, YearInput } from './DateFields'
 import { Chart } from './Chart'
-import { AnnualForm } from './Annual'
+import { AnnualResults } from './Annual'
+import { currentVietnamYear, firstAnnualDay, lunarYearFor } from './annual-rules'
 import { chartRequest, palaceNames } from './natal'
 import type { Birth, FortuneView, Gender } from './natal'
 
 export function FortuneScreen() {
-  const restored = (useLocation().state as { birth?: Birth; forecastYear?: string } | null)
+  const t = useText()
+  const restored = useLocation().state as { birth?: Birth; forecastYear?: string } | null
   const birth = restored?.birth
+  const currentYear = currentVietnamYear()
   const [natal, setNatal] = useState(true)
   const [annual, setAnnual] = useState(true)
   const [monthly, setMonthly] = useState(false)
   const [periods, setPeriods] = useState(true)
+  const [selection, setSelection] = useState<{ birthYear: number; year: number; gender: Gender; birth?: Birth; month: number }>()
+  const [invalid, setInvalid] = useState('')
   const request = useMutation({
     mutationFn: (body: { birth: Birth; year: number; month: number }) => chartRequest<FortuneView>('fortune', body),
   })
@@ -24,34 +31,55 @@ export function FortuneScreen() {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const fields = new FormData(event.currentTarget)
-    const date = birth?.lunarDate ? { lunarDate: birth.lunarDate } : { date: String(fields.get('date')) }
-    request.mutate({ birth: { ...date, time: String(fields.get('time')), gender: String(fields.get('gender')) as Gender, leapPolicy: readLeapPolicy(fields) },
-      year: Number(fields.get('year')), month: Number(fields.get('month')) })
+    const date = String(fields.get('date') ?? '')
+    const time = String(fields.get('time') ?? '')
+    const year = Number(fields.get('year'))
+    const month = Number(fields.get('month'))
+    const gender = String(fields.get('gender')) as Gender
+    const birthYear = birth?.lunarDate?.year ?? lunarYearFor(date)
+    if (birthYear === undefined || year < birthYear) {
+      setInvalid('Năm xem phải từ năm sinh âm lịch trở đi.')
+      return
+    }
+    setInvalid('')
+    request.reset()
+    const dateInput = birth?.lunarDate ? { lunarDate: birth.lunarDate } : { date }
+    const canCalculate = Boolean(time && (birth?.lunarDate || (date >= firstDate && date <= lastDate)))
+    const natalBirth: Birth | undefined = canCalculate ? { ...dateInput, time, gender, leapPolicy: readLeapPolicy(fields) } : undefined
+    setSelection({ birthYear, year, gender, birth: natalBirth, month })
+    if (natalBirth) request.mutate({ birth: natalBirth, year, month })
   }
 
   return <>
-    <div className="page-heading"><h1>Sao lưu &amp; vận hạn</h1></div>
-    <AnnualForm initialDate={birth?.date} initialGender={birth?.gender} initialYear={restored?.forecastYear}/>
-    <details className="panel search-panel search-results silk-panel">
-    <summary>Sao lưu · Đại hạn và Tiểu hạn</summary>
-    <form className="panel search-panel" onSubmit={submit}>
+    <form className="panel search-panel silk-panel" onSubmit={submit}>
       <div className="search-fields">
         {birth?.lunarDate ? <p>Ngày sinh âm lịch {lunarLabel(birth.lunarDate)}</p> :
-          <label>Ngày sinh dương lịch<input name="date" type="date" min={firstDate} max={lastDate} defaultValue={birth?.date} required/></label>}
-        <label>Giờ sinh<input name="time" type="time" defaultValue={birth?.time} required/></label>
-        <label>Giới tính<select name="gender" required defaultValue={birth?.gender ?? ''}>
+          <label>{t('Ngày sinh dương lịch')}<input name="date" type="date" min={firstAnnualDay} max={lastDate} defaultValue={birth?.date} required/></label>}
+        <label>{t('Giờ sinh')}<HourInput defaultValue={birth?.time}/></label>
+        <label>{t('Giới tính')}<select name="gender" required defaultValue={birth?.gender ?? ''}>
           <option value="">Chọn giới tính</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option></select></label>
         <LeapPolicySelect defaultValue={birth?.leapPolicy}/>
-        <label>Năm âm lịch xem<input name="year" type="number" min="1989" max="2049"
-          defaultValue={restored?.forecastYear || Math.min(2049, new Date().getFullYear())} required/></label>
-        <label>Tháng âm lịch xem<input name="month" type="number" min="1" max="12" defaultValue={1} required/></label>
+        <label>{t('Năm xem sao hạn')}<YearInput name="year" defaultValue={restored?.forecastYear || currentYear}/></label>
+        <label>{t('Tháng âm lịch xem')}<select name="month" defaultValue={1}>
+          {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+        </select></label>
       </div>
-      <button type="submit" className="primary-button" disabled={request.isPending}>Xem sao lưu</button>
+      <button type="submit" className="primary-button" disabled={request.isPending}>{t('Xem niên vận và sao lưu')}</button>
     </form>
+    {invalid && <p className="error" role="alert">{invalid}</p>}
+    {selection && <AnnualResults key={`${selection.birthYear}-${selection.gender}-${selection.year}`}
+      currentYear={currentYear} birthYear={selection.birthYear} gender={selection.gender} selectedYear={selection.year}
+      onSelectYear={year => {
+        if (selection.birth && year >= selection.birthYear) {
+          request.mutate({ birth: selection.birth, year, month: selection.month })
+        }
+      }}/>}
+    {request.isPending && <p role="status">Đang tính sao lưu…</p>}
     {request.error && <p className="error" role="alert">{request.error.message}</p>}
     {output && request.data && <>
       <section className="panel search-panel search-results silk-panel">
-        <h2>{output.year} · {output.canChi} · {output.nominalAge} tuổi mụ</h2>
+        <h2>{t('Sao lưu · Đại hạn và Tiểu hạn')}</h2>
+        <p>{output.year} · {output.canChi} · {output.nominalAge} tuổi mụ</p>
         <dl className="calculation-facts">
           <div><dt>Lưu niên</dt><dd>{branches[output.annualBranch]}</dd></div>
           <div><dt>Tiểu hạn</dt><dd>{branches[output.minorBranch]}</dd></div>
@@ -71,6 +99,5 @@ export function FortuneScreen() {
         transits={[...annual ? output.annualStars : [], ...monthly ? output.monthlyStars : []]} showNatal={natal}
         highlight={periods ? [output.minorBranch, ...(output.decade ? [output.decade.branch] : [])] : []}/></div>
     </>}
-    </details>
   </>
 }

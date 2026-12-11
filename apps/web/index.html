@@ -7,10 +7,12 @@
     <title>TuVi Engine 5.0 — Tam Hợp Phái</title>
     <script>
       try {
-        const theme = localStorage.getItem('tuvi-theme')
-        if (['jade-gold','porcelain-blue','ink-wash','black-vermilion','antique-paper'].includes(theme)) {
-          document.documentElement.dataset.theme = theme
+        const root = document.documentElement
+        const colorTheme = localStorage.getItem('tuvi-theme')
+        if (['jade-gold','porcelain-blue','ink-wash','black-vermilion','antique-paper'].includes(colorTheme)) {
+          root.dataset.theme = colorTheme
         }
+        root.dataset.luminance = localStorage.getItem('tuvi-luminance') === 'night' ? 'night' : 'day'
       } catch {}
     </script>
     <script type="module" src="/src/main.tsx"></script>

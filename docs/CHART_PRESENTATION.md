@@ -1,0 +1,7 @@
+# Natal presentation and account directory
+
+- Chủ Mệnh uses the branch of Mệnh in the general variant in [iztro 2.6.5](https://www.npmjs.com/package/iztro/v/2.6.5). Chủ Thân uses the birth year branch. Lai Nhân uses the non-Tý/Sửu palace whose stem matches the birth year stem, using the same Dần seed as the natal engine.
+- Five-element star labels and colors follow [lasotuvi 0.1.2](https://pypi.org/project/lasotuvi/0.1.2/) as a presentation profile. Names with ambiguous or missing source entries keep group colors. Chart background follows the individual's nạp âm phase, independently of the application theme.
+- In the active natal registry, each named star and each named palace is placed at most once. Positive placements in the interactive picker cannot conflict across fixed branches. Negation and logic grouping are evaluated separately. A candidate found by date/time interval opens at an explicitly chosen included endpoint of that interval.
+- An authenticated profile enters the searchable directory only after its owner saves birth details and explicitly consents. The application records the timestamp and removes it on withdrawal. Browser-local chart consent remains a separate data store. Synthetic profiles previously created by the old demo tool are excluded from candidate rankings.
+- Retracting a message is scoped to its authenticated sender. The server clears its body, broadcasts a tombstone to the two participants and preserves the message order.

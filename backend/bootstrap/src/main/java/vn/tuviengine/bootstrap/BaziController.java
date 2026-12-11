@@ -20,8 +20,8 @@ class BaziController {
 
     @PostMapping
     ResponseEntity<BaziEngine.Result> calculate(@Valid @RequestBody Query input) {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(engine.calculate(input.date(), input.time()));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(engine.calculate(input.date(), input.time(), input.male()));
     }
 
-    record Query(@NotNull LocalDate date, @NotNull LocalTime time) {}
+    record Query(@NotNull LocalDate date, @NotNull LocalTime time, Boolean male) {}
 }

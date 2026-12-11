@@ -2,9 +2,8 @@ import { test, expect } from '@playwright/test'
 
 test('submits the chart form to the calendar backend and shows the valid birth window', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Lập lá số Tử Vi' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Lập lá số' })).toBeVisible()
   await expect(page.locator('.chart-center')).toHaveText('')
-  await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Họ tên').fill('Khách kiểm thử')
   await page.getByLabel('Năm xem').fill('2026')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('2023-03-22')
@@ -22,7 +21,6 @@ test('submits the chart form to the calendar backend and shows the valid birth w
 
 test('converts the selected leap lunar month back to Gregorian', async ({ page }) => {
   await page.goto('/')
-  await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Loại lịch').selectOption('lunar')
   await page.getByLabel('Năm', { exact: true }).fill('2023')
   await page.getByLabel('Tháng', { exact: true }).fill('2')
@@ -62,11 +60,10 @@ test('paginates in ascending date order and can return to the previous page', as
 test('switches themes without resetting an active form and restores the selected theme', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  await expect(page.getByRole('link', { name: /trang lập lá số/i })).toBeVisible()
+  await expect(page.locator('.appearance-bar h1')).toHaveText('Lập lá số')
   await page.getByRole('button', { name: 'Điều hướng' }).click()
   await expect(page.getByRole('link', { name: 'Tra cứu lịch' })).toBeVisible()
   await page.getByRole('button', { name: 'Điều hướng' }).click()
-  await page.getByText('Thông tin bổ sung', { exact: true }).click()
   await page.getByLabel('Họ tên').fill('Nguyễn An')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('2025-01-29')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()

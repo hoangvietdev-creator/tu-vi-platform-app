@@ -5,9 +5,9 @@ import { writeFileSync } from 'node:fs'
 const keys = ['小寒', '立春', '惊蛰', '清明', '立夏', '芒种', '小暑', '立秋', '白露', '寒露', '立冬', '大雪']
 const rows = []
 let largestDifference = 0
-for (let year = 1989; year <= 2049; year++) {
+for (let year = 1989; year <= 2050; year++) {
   const reference = lunarReference.Solar.fromYmd(year, 6, 15).getLunar().getJieQiTable()
-  for (let month = 0; month < keys.length; month++) {
+  for (let month = 0; month < (year === 2050 ? 1 : keys.length); month++) {
     const event = SearchSunLongitude((285 + month * 30) % 360, new Date(Date.UTC(year, month, 1)), 14)
     if (!event) throw new Error(`Solar term missing for ${year}-${month + 1}`)
     const independent = new Date(reference[keys[month]].toYmdHms().replace(' ', 'T') + '+08:00')

@@ -1,44 +1,28 @@
+import { useText } from './language'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { AccountAuth } from './Account'
+import { accountKey, getChat, postChat, useAccount, usernamePattern, validUsername } from './account-api'
 
-interface Message { id: number; sender: string; recipient: string; body: string; sentAt: string }
-const usernamePattern = '[a-z0-9_]{3,32}'
-const validUsername = (name: string) => new RegExp('^' + usernamePattern + '$').test(name)
-
-async function getChat<T>(route: string, init?: RequestInit): Promise<T> {
-  const response = await fetch('/api/v1/chat/' + route, init)
-  if (!response.ok) {
-    const problem = await response.json().catch(() => null)
-    throw new Error(problem?.detail ?? ({
-      401: 'Phiên đăng nhập chưa hợp lệ.',
-      403: 'Không kết nối được nhắn tin. Hãy chạy bản Docker Compose và tải lại trang.',
-      429: 'Quá nhiều yêu cầu. Vui lòng chờ rồi thử lại.',
-    }[response.status] ?? 'Dịch vụ nhắn tin đang bận.'))
-  }
-  return (response.status === 204 || response.status === 201 ? undefined : await response.json()) as T
-}
-
-async function postChat(route: string, body?: URLSearchParams | Record<string, string>) {
-  const csrf = await getChat<{ token: string }>('csrf')
-  return getChat<void>(route, {
-    method: 'POST',
-    headers: { 'X-CSRF-TOKEN': csrf.token, ...(body instanceof URLSearchParams ? {} : { 'Content-Type': 'application/json' }) },
-    body: body instanceof URLSearchParams ? body : body ? JSON.stringify(body) : undefined,
-  })
-}
+interface Message { id: number; sender: string; recipient: string; body: string; sentAt: string; revoked: boolean }
 
 function mergeMessages(current: Message[], additions: Message[]) {
-  return [...new Map([...current, ...additions].map(message => [message.id, message])).values()]
-    .sort((first, second) => first.id - second.id)
+  const byId = new Map(current.map(message => [message.id, message]))
+  for (const message of additions) {
+    if (!byId.get(message.id)?.revoked) byId.set(message.id, message)
+  }
+  return [...byId.values()].sort((first, second) => first.id - second.id)
 }
 
 export function ChatScreen() {
+  const t = useText()
   const [params, setParams] = useSearchParams()
   const peer = params.get('voi') ?? ''
-  const [me, setMe] = useState('')
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
-  const [checking, setChecking] = useState(true)
+  const account = useAccount()
+  const me = account.data?.username ?? ''
+  const cache = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
   const [contacts, setContacts] = useState<string[]>([])
@@ -49,15 +33,13 @@ export function ChatScreen() {
   const pending = useRef<{ peer: string; text: string; timer: number } | null>(null)
   const [error, setError] = useState('')
   const socket = useRef<WebSocket>(null)
+  const thread = useRef<HTMLDivElement>(null)
 
   useEffect(() => () => clearTimeout(pending.current?.timer), [])
-
+  const lastMessage = messages.at(-1)?.id
   useEffect(() => {
-    const controller = new AbortController()
-    getChat<{ username: string }>('me', { signal: controller.signal }).then(user => setMe(user.username)).catch(() => {})
-      .finally(() => { if (!controller.signal.aborted) setChecking(false) })
-    return () => controller.abort()
-  }, [])
+    if (lastMessage && thread.current) thread.current.scrollTop = thread.current.scrollHeight
+  }, [lastMessage, peer])
 
   useEffect(() => {
     setMessages([])
@@ -74,7 +56,7 @@ export function ChatScreen() {
           setOlder(recent.length === 50)
         }).catch(error => { if (!controller.signal.aborted) setError(error.message) })
       }
-      void getChat<string[]>('contacts', { signal: controller.signal }).then(setContacts)
+      void getChat<string[]>('contacts', { signal: controller.signal }).then(incoming => setContacts(current => [...new Set([...current, ...incoming])].slice(0, 40)))
         .catch(error => { if (!controller.signal.aborted) setError(error.message) })
     }
     function connect() {
@@ -106,7 +88,7 @@ export function ChatScreen() {
         if (controller.signal.aborted) return
         setOnline(false)
         if (event.code === 1008) {
-          setMe('')
+          cache.setQueryData(accountKey, null)
           return
         }
         timer = window.setTimeout(connect, delay)
@@ -122,25 +104,7 @@ export function ChatScreen() {
       connection.close()
       setOnline(false)
     }
-  }, [me, peer])
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const username = String(form.get('username')).trim().toLowerCase()
-    const password = String(form.get('password'))
-    setError('')
-    setBusy(true)
-    try {
-      if (authMode === 'register') await postChat('register', { username, password })
-      await postChat('login', new URLSearchParams({ username, password }))
-      setMe((await getChat<{ username: string }>('me')).username)
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Chưa đăng nhập được.')
-    } finally {
-      setBusy(false)
-    }
-  }
+  }, [me, peer, cache])
 
   function openContact(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -169,53 +133,53 @@ export function ChatScreen() {
   }
 
   return <>
-    <div className="page-heading"><h1>Tin nhắn ứng viên</h1></div>
     {error && <p className="error" role="alert">{error}</p>}
-    {checking ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : !me ?
-      <form className="panel search-panel silk-panel" onSubmit={authenticate}>
-        <h2>{authMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản nhắn tin'}</h2>
-        <div className="search-fields">
-          <label>Tài khoản<input name="username" autoComplete="username" pattern={usernamePattern} required/></label>
-          <label>Mật khẩu<input name="password" type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-            minLength={12} maxLength={72} required/></label>
-        </div>
-        <div className="chart-actions">
-          <button className="primary-button" type="submit" disabled={busy}>{authMode === 'login' ? 'Đăng nhập' : 'Tạo tài khoản'}</button>
-          <button type="button" className="secondary-button" disabled={busy}
-            onClick={() => { setError(''); setAuthMode(authMode === 'login' ? 'register' : 'login') }}>
-            {authMode === 'login' ? 'Đăng ký tài khoản' : 'Về đăng nhập'}</button>
-        </div>
-      </form> :
+    {account.isPending ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : !me ? <AccountAuth/> :
       <section className="panel search-panel silk-panel">
-        <div className="chat-top"><strong>@{me}</strong><span role="status">{online ? 'Đã kết nối' : 'Đang kết nối…'}</span>
+        <div className="chat-top"><strong>@{me}</strong><span role="status">{online ? t('Đã kết nối') : 'Đang kết nối…'}</span>
           <button className="secondary-button" type="button" onClick={async () => {
             setError('')
             try {
               await postChat('logout')
               clearTimeout(pending.current?.timer)
               pending.current = null
-              setMe('')
+              cache.setQueryData(accountKey, null)
               setContacts([])
               setDraft('')
               setSending(false)
             }
             catch (failure) { setError(failure instanceof Error ? failure.message : 'Chưa đăng xuất được.') }
-          }}>Đăng xuất</button>
+          }}>{t('Đăng xuất')}</button>
         </div>
-        <form className="chat-top" onSubmit={openContact}>
-          <label>Nhắn cho tài khoản<input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required/></label>
-          <button type="submit" className="primary-button">Mở cuộc trò chuyện</button>
+        <div className="chat-layout">
+          <aside className="chat-contacts">
+        <form onSubmit={openContact}>
+          <label>{t('Nhắn cho tài khoản')}<input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required/></label>
+          <button type="submit" className="primary-button">{t('Mở cuộc trò chuyện')}</button>
         </form>
-        {contacts.length > 0 && <div className="chart-actions" aria-label="Trò chuyện gần đây">
+        {contacts.length > 0 && <div className="chat-contact-list" aria-label="Trò chuyện gần đây">
           {contacts.map(name => <button type="button" className="secondary-button" key={name}
             aria-pressed={name === peer} onClick={() => { setError(''); setParams({ voi: name }) }}>@{name}</button>)}
         </div>}
-        {peer && peer !== me && validUsername(peer) && <>
+          </aside>
+          <div className="chat-conversation">
+        {peer && peer !== me && validUsername(peer) ? <>
           <h2>Trò chuyện với @{peer}</h2>
           {older && <button className="secondary-button" type="button" disabled={busy} onClick={() => void loadEarlier()}>Tải tin cũ hơn</button>}
-          <div className="chat-thread" role="log" aria-label="Nội dung trò chuyện">
+          <div ref={thread} className="chat-thread" role="log" aria-label="Nội dung trò chuyện">
             {messages.map(message => <div className={message.sender === me ? 'message-out' : undefined} key={message.id}>
-              <span>{message.body}</span><small>{new Date(message.sentAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small>
+              <span>{message.revoked ? 'Tin nhắn đã được thu hồi' : message.body}</span>
+              <small>{new Date(message.sentAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small>
+              {!message.revoked && message.sender === me && <button type="button" className="chat-retract"
+                onClick={async () => {
+                  setError('')
+                  try {
+                    await postChat('retract', { id: message.id })
+                    setMessages(items => mergeMessages(items, [{ ...message, revoked: true, body: '' }]))
+                  } catch (failure) {
+                    setError(failure instanceof Error ? failure.message : 'Không thu hồi được tin nhắn.')
+                  }
+                }}>{t('Thu hồi')}</button>}
             </div>)}
           </div>
           <form className="chat-top" onSubmit={event => {
@@ -231,10 +195,18 @@ export function ChatScreen() {
             setSending(true)
             setError('')
           }}>
-            <label>Tin nhắn<input value={draft} onChange={event => setDraft(event.target.value)} maxLength={1000} required/></label>
-            <button type="submit" className="primary-button" disabled={!online || sending}>{sending ? 'Đang gửi…' : 'Gửi'}</button>
+            <label>{t('Tin nhắn')}<textarea value={draft} rows={1} onChange={event => setDraft(event.target.value)} maxLength={1000} required
+              onKeyDown={event => {
+                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}/></label>
+            <button type="submit" className="primary-button" disabled={!online || sending}>{sending ? 'Đang gửi…' : t('Gửi')}</button>
           </form>
-        </>}
+        </> : <p className="chat-placeholder">Chọn cuộc trò chuyện hoặc nhập tên tài khoản để bắt đầu.</p>}
+          </div>
+        </div>
       </section>}
   </>
 }

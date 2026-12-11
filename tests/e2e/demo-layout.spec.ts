@@ -1,12 +1,11 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps the traditional branch positions inside the parchment frame', async ({ page }) => {
+test('keeps the chart positions, reduces motion and moves the page title to the compact bar', async ({ page }) => {
   await page.setViewportSize({ width: 1240, height: 900 })
   await page.goto('/')
   const chart = page.locator('.branch-chart')
   await expect(chart.locator('.branch-cell')).toHaveCount(12)
   await expect(chart.locator('.chart-center svg')).toHaveCount(0)
-  await expect(page.locator('.chart-sheet')).toHaveCSS('background-image', /paper-.*webp/)
   await expect(page.locator('.chart-corner')).toHaveCount(4)
   expect(await page.locator('.chart-corner').first().evaluate(node => getComputedStyle(node, '::before').animationName)).toBe('metal-sheen')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -17,65 +16,92 @@ test('keeps the traditional branch positions inside the parchment frame', async 
       .map(cell => Number(cell.dataset.branch))
   })
   expect(positions).toEqual([5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11])
+  await expect(page.locator('.appearance-bar h1')).toHaveText('Lập lá số')
   await expect(page.getByRole('navigation')).not.toContainText('Testering')
 })
 
-test('keeps a populated chart readable on mobile and adjusts all palace rows together', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 })
+test('fits all twelve palaces at 320px and follows natal phase independently of desktop theme', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 760 })
   await page.goto('/')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('1998-06-15')
-  await page.getByLabel('Giờ sinh', { exact: true }).fill('12:30')
+  await page.getByLabel('Giờ sinh', { exact: true }).fill('0110')
+  await expect(page.getByLabel('Giờ sinh', { exact: true })).toHaveValue('01:10')
+  await page.getByLabel('Họ tên', { exact: true }).fill('Nguyễn Thảo')
   await page.getByLabel('Giới tính').selectOption('MALE')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   const area = page.getByRole('region', { name: 'Lá số 12 cung' })
-  await expect(area.locator('.chart-guardian')).toContainText('Kỳ Lân')
+  await expect(area.locator('.chart-ornament')).toHaveAttribute('data-natal-phase', 'earth')
+  await expect(area.locator('.chart-center h2')).toHaveText('Lá số Tử Vi')
+  await expect(area.locator('.chart-center')).toContainText('Nguyễn Thảo')
+  await expect(area.locator('.chart-center')).toContainText('Chủ mệnh')
+  await expect(area.locator('.chart-center')).toContainText('Chủ thân')
+  await expect(area.locator('.chart-center')).toContainText('Lai nhân cung')
+  await expect(area.locator('.chart-center')).toHaveCSS('background-color', 'rgb(255, 254, 253)')
   await expect(page.getByText('Chú thích lá số')).toBeVisible()
-  await expect(area.locator('.aux-stars').first()).toHaveCSS('font-size', '11px')
-  const geometry = () => area.evaluate(grid => {
-    const cells = [...grid.querySelectorAll<HTMLElement>('.branch-cell')]
-    const sizes = cells.map(cell => cell.getBoundingClientRect())
-    return {
-      height: sizes[0]!.height,
-      heightDifference: Math.max(...sizes.map(cell => cell.height)) - Math.min(...sizes.map(cell => cell.height)),
-      widthDifference: Math.max(...sizes.map(cell => cell.width)) - Math.min(...sizes.map(cell => cell.width)),
-      canScroll: grid.scrollWidth > grid.clientWidth,
-      overflow: cells.some(cell => {
-        const footer = cell.querySelector('.palace-footer')!.getBoundingClientRect()
-        const stars = cell.querySelector('.aux-stars')!.getBoundingClientRect()
-        return cell.scrollWidth > cell.clientWidth || stars.bottom > footer.top
-      }),
-    }
-  })
-  const before = await geometry()
-  expect(before).toMatchObject({ canScroll: true, overflow: false })
-  expect(before.heightDifference).toBeLessThan(1)
-  expect(before.widthDifference).toBeLessThan(1)
-  const slider = page.getByRole('slider', { name: 'Chiều cao ô cung' })
-  await slider.press('End')
-  const expanded = await geometry()
-  expect(expanded.height).toBeGreaterThan(before.height)
-  expect(expanded.heightDifference).toBeLessThan(1)
-  await page.getByRole('button', { name: 'Đặt lại' }).click()
-  expect((await geometry()).height).toBe(before.height)
-  const drag = page.locator('.chart-drag')
-  await drag.scrollIntoViewIfNeeded()
-  const bounds = (await drag.boundingBox())!
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2 + 64)
-  await page.mouse.up()
-  expect((await geometry()).height).toBeGreaterThan(before.height)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-
-  const theme = page.locator('.appearance-bar').getByLabel('Giao diện')
-  for (const id of ['jade-gold', 'black-vermilion', 'porcelain-blue', 'ink-wash', 'antique-paper']) {
-    await theme.selectOption(id)
-    await expect(page.locator('html')).toHaveAttribute('data-theme', id)
-    await expect(page.locator('.guardian-art')).toHaveCount(1)
-    await expect(page.locator('.ink-wayfarer')).toHaveCSS('display', id === 'ink-wash' ? 'block' : 'none')
-    await expect(area.locator('.chart-guardian')).toHaveAttribute('data-guardian', 'earth')
+  await expect(page.getByRole('slider', { name: 'Chiều cao ô cung' })).toHaveCount(0)
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 850 })
+    const toolbar = page.locator('.appearance-bar')
+    const modeToggle = toolbar.getByRole('button', { name: 'Dark mode' })
+    await expect(modeToggle).toHaveText('')
+    await expect(toolbar.locator('h1 + button + label select')).toHaveAccessibleName('Giao diện')
+    const titlePosition = await toolbar.getByRole('heading').boundingBox()
+    const togglePosition = await modeToggle.boundingBox()
+    expect(togglePosition!.x).toBeGreaterThan(titlePosition!.x)
+    const geometry = await area.evaluate(grid => {
+      const cells = [...grid.querySelectorAll<HTMLElement>('.branch-cell')]
+      const heights = cells.map(cell => cell.getBoundingClientRect().height)
+      return {
+        difference: Math.max(...heights) - Math.min(...heights),
+        crop: grid.scrollWidth - grid.clientWidth,
+        outside: document.documentElement.scrollWidth,
+      }
+    })
+    expect(geometry.difference).toBeLessThan(1)
+    expect(geometry.crop).toBeLessThanOrEqual(1)
+    expect(geometry.outside).toBeLessThanOrEqual(width)
   }
-  await page.getByRole('button', { name: 'Chế độ đêm' }).click()
+  const theme = page.locator('.appearance-bar').getByLabel('Giao diện')
+  await theme.selectOption('porcelain-blue')
+  await expect(area.locator('.chart-ornament')).toHaveAttribute('data-natal-phase', 'earth')
+  const modeToggle = page.getByRole('button', { name: 'Dark mode' })
+  await expect(modeToggle).toHaveAttribute('aria-pressed', 'false')
+  await modeToggle.press('Space')
+  await expect(modeToggle).toHaveAttribute('aria-pressed', 'true')
+  await page.getByLabel('Ngôn ngữ').selectOption('zh-TW')
+  await expect(page.locator('.appearance-bar h1')).toHaveText('排命盤')
+  await expect(page.getByLabel('出生日期')).toHaveValue('1998-06-15')
   await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'zh-TW')
   await expect(page.locator('html')).toHaveAttribute('data-luminance', 'night')
+})
+
+test('aligns four real calculation results in the comparison workspace', async ({ page, request }) => {
+  const dates = ['1998-06-15', '1992-08-17', '2001-07-16', '2002-10-15']
+  const charts = await Promise.all(dates.map(async (date, index) => {
+    const birth = { date, time: '12:30', gender: 'MALE' }
+    const response = await request.post('/api/v1/charts/natal', { data: birth })
+    expect(response.ok()).toBeTruthy()
+    const result = await response.json()
+    return { birth, result, chart: result.chart, ruleVersion: result.ruleVersion,
+      id: 'test-' + index, label: 'Hồ sơ ' + (index + 1), name: 'Hồ sơ ' + (index + 1), savedAt: '', forecastYear: '' }
+  }))
+  await page.addInitScript(records => localStorage.setItem('tuvi.local-charts.v1', JSON.stringify(records)), charts)
+  await page.goto('/so-sanh')
+  for (const choice of await page.getByRole('checkbox').all()) await choice.check()
+  const sheets = page.locator('.comparison-grid .branch-chart')
+  await expect(sheets).toHaveCount(4)
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 840 })
+    const result = await sheets.evaluateAll(items => items.map(item => {
+      const dimensions = item.getBoundingClientRect()
+      return { width: dimensions.width, height: dimensions.height,
+        overflow: (item.closest('.chart-scroll')?.scrollWidth ?? 0) - (item.closest('.chart-scroll')?.clientWidth ?? 0) }
+    }))
+    for (const sheet of result) {
+      expect(Math.abs(sheet.width - result[0]!.width)).toBeLessThan(1)
+      expect(Math.abs(sheet.height - result[0]!.height)).toBeLessThan(1)
+      expect(sheet.overflow).toBeLessThanOrEqual(1)
+    }
+  }
 })
