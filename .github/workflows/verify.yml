@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-      - run: ./mvnw -B -ntp verify
+      - run: mvn -B -ntp verify
       - run: pnpm install --frozen-lockfile
       - run: |
           pnpm calendar:generate
