@@ -190,3 +190,21 @@
   clip-path: polygon(0 100%, 21% 62%, 33% 70%, 48% 24%, 53% 29%, 69% 5%, 84% 45%, 90% 33%, 100% 63%, 100% 100%);
   background: linear-gradient(152deg, transparent 21%, color-mix(in srgb, var(--gold) 55%, transparent), transparent 88%);
 }
+
+.ink-wayfarer { display: none; }
+[data-theme="ink-wash"] .ink-wayfarer {
+  display: block;
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+  inset-inline-end: 18%;
+  bottom: 4px;
+  width: min(17%, 125px);
+  fill: none;
+  stroke: #1b1c1d;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ink-ground { opacity: .6; stroke-width: 1.2px; }
+.ink-cloak { fill: #dddcd4; stroke-width: 2px; }
+.ink-figure { stroke-width: 2.9px; }

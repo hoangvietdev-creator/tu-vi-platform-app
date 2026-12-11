@@ -204,6 +204,11 @@ function LookupScreen({ themeName, restore }: {
   return <section className="natal-page">
     <div className="page-heading natal-masthead">
       <div><p>Tam Hợp Phái</p><h1>Lập lá số Tử Vi</h1></div>
+      <svg className="ink-wayfarer" viewBox="0 0 100 57" aria-hidden="true">
+        <path className="ink-ground" d="M1 53c22-7 35-8 64-4l34-2M20 56l62-2m-64-16 9-6 12 4-10 3m37 5 9-7 11 5-8 2"/>
+        <path className="ink-cloak" d="M41 19q6-8 13 1l3 16 7 13q-9 5-25 1l6-11-7 3 4-16-4-4z"/>
+        <path className="ink-figure" d="M36 21l8-7 6-1 12 7c-8 3-19 3-26 1m9 29-2 4h6m6-3 4 3h5M55 30l9 3 4-9m3-10-9 39M47 31l-2 10"/>
+      </svg>
       <span className="masthead-theme">{themeName}</span>
     </div>
     <form className="panel birth-panel" onSubmit={submit} aria-label="Thông tin ngày sinh">

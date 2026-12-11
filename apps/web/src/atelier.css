@@ -292,7 +292,6 @@ h1, .chart-toolbar h2 { font-family: var(--display-font); }
   border: 3px double rgb(152 72 55 / .55);
   box-shadow: 0 0 0 2px rgb(247 203 164 / .65), inset 0 0 24px rgb(161 83 61 / .13);
 }
-.chart-watermark { color: rgb(138 71 55 / .26); }
 .chart-inscription { width: min(100%, 440px); margin-inline: auto; padding: 6px 6px 8px; }
 .chart-inscription-header { text-align: center; margin-bottom: 8px; }
 .chart-inscription-header svg { color: var(--chart-red); vertical-align: middle; }

@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { LookupResult } from './api'
 import { branches, dateLabel, intervalLabel, lunarLabel } from './api'
-import { Compass, Zodiac } from './icons'
+import { Zodiac } from './icons'
 import { GuardianArt } from './GuardianArt'
 import { normalizeName, starColor, starGroups } from './catalog'
 import { genderLabel, palaceNames } from './natal'
@@ -123,7 +123,7 @@ export function Chart({ result, chart, name, forecastYear, transits = [], showNa
                   <div><dt>Cục</dt><dd>{chart.bureauName}</dd></div>
                 </>}
               </dl>
-            </div> : <div className="chart-watermark" aria-hidden="true"><Compass size={104}/></div>}
+            </div> : null}
           </div>
           {chart && <>
             <BorderLabel pair={chart.tuan} names={sameDivider ? ['Tuần', 'Triệt'] : ['Tuần']}/>

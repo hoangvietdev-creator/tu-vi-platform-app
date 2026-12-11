@@ -5,6 +5,7 @@ test('keeps the traditional branch positions inside the parchment frame', async 
   await page.goto('/')
   const chart = page.locator('.branch-chart')
   await expect(chart.locator('.branch-cell')).toHaveCount(12)
+  await expect(chart.locator('.chart-center svg')).toHaveCount(0)
   await expect(page.locator('.chart-sheet')).toHaveCSS('background-image', /paper-.*webp/)
   await expect(page.locator('.chart-corner')).toHaveCount(4)
   expect(await page.locator('.chart-corner').first().evaluate(node => getComputedStyle(node, '::before').animationName)).toBe('metal-sheen')
@@ -71,6 +72,7 @@ test('keeps a populated chart readable on mobile and adjusts all palace rows tog
     await theme.selectOption(id)
     await expect(page.locator('html')).toHaveAttribute('data-theme', id)
     await expect(page.locator('.guardian-art')).toHaveCount(1)
+    await expect(page.locator('.ink-wayfarer')).toHaveCSS('display', id === 'ink-wash' ? 'block' : 'none')
     await expect(area.locator('.chart-guardian')).toHaveAttribute('data-guardian', 'earth')
   }
   await page.getByRole('button', { name: 'Chế độ đêm' }).click()
