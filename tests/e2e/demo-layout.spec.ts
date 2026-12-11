@@ -1,26 +1,41 @@
 import { expect, test } from '@playwright/test'
 
-test('keeps the chart positions, reduces motion and moves the page title to the compact bar', async ({ page }) => {
+test('keeps the chart positions, reduces motion and moves the page title to the compact bar', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1240, height: 900 })
   await page.goto('/')
   const chart = page.locator('.branch-chart')
   await expect(chart.locator('.branch-cell')).toHaveCount(12)
   await expect(chart.locator('.chart-center svg')).toHaveCount(0)
   await expect(page.locator('.chart-corner')).toHaveCount(4)
-  expect(await page.locator('.chart-corner').first().evaluate(node => getComputedStyle(node, '::before').animationName)).toBe('metal-sheen')
+  expect(
+    await page
+      .locator('.chart-corner')
+      .first()
+      .evaluate((node) => getComputedStyle(node, '::before').animationName),
+  ).toBe('metal-sheen')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  expect(await page.locator('.chart-corner').first().evaluate(node => getComputedStyle(node, '::before').animationName)).toBe('none')
-  const positions = await chart.evaluate(grid => {
+  expect(
+    await page
+      .locator('.chart-corner')
+      .first()
+      .evaluate((node) => getComputedStyle(node, '::before').animationName),
+  ).toBe('none')
+  const positions = await chart.evaluate((grid) => {
     const cells = [...grid.querySelectorAll<HTMLElement>('.branch-cell')]
-    return cells.sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)
-      .map(cell => Number(cell.dataset.branch))
+    return cells
+      .sort((a, b) => a.offsetTop - b.offsetTop || a.offsetLeft - b.offsetLeft)
+      .map((cell) => Number(cell.dataset.branch))
   })
   expect(positions).toEqual([5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11])
   await expect(page.locator('.appearance-bar h1')).toHaveText('Lập lá số')
   await expect(page.getByRole('navigation')).not.toContainText('Testering')
 })
 
-test('fits all twelve palaces at 320px and follows natal phase independently of desktop theme', async ({ page }) => {
+test('fits all twelve palaces at 320px and follows natal phase independently of desktop theme', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 760 })
   await page.goto('/')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('1998-06-15')
@@ -48,9 +63,9 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
     const titlePosition = await toolbar.getByRole('heading').boundingBox()
     const togglePosition = await modeToggle.boundingBox()
     expect(togglePosition!.x).toBeGreaterThan(titlePosition!.x)
-    const geometry = await area.evaluate(grid => {
+    const geometry = await area.evaluate((grid) => {
       const cells = [...grid.querySelectorAll<HTMLElement>('.branch-cell')]
-      const heights = cells.map(cell => cell.getBoundingClientRect().height)
+      const heights = cells.map((cell) => cell.getBoundingClientRect().height)
       return {
         difference: Math.max(...heights) - Math.min(...heights),
         crop: grid.scrollWidth - grid.clientWidth,
@@ -78,26 +93,47 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
 
 test('aligns four real calculation results in the comparison workspace', async ({ page, request }) => {
   const dates = ['1998-06-15', '1992-08-17', '2001-07-16', '2002-10-15']
-  const charts = await Promise.all(dates.map(async (date, index) => {
-    const birth = { date, time: '12:30', gender: 'MALE' }
-    const response = await request.post('/api/v1/charts/natal', { data: birth })
-    expect(response.ok()).toBeTruthy()
-    const result = await response.json()
-    return { birth, result, chart: result.chart, ruleVersion: result.ruleVersion,
-      id: 'test-' + index, label: 'Hồ sơ ' + (index + 1), name: 'Hồ sơ ' + (index + 1), savedAt: '', forecastYear: '' }
-  }))
-  await page.addInitScript(records => localStorage.setItem('tuvi.local-charts.v1', JSON.stringify(records)), charts)
+  const charts = await Promise.all(
+    dates.map(async (date, index) => {
+      const birth = { date, time: '12:30', gender: 'MALE' }
+      const response = await request.post('/api/v1/charts/natal', { data: birth })
+      expect(response.ok()).toBeTruthy()
+      const result = await response.json()
+      return {
+        birth,
+        result,
+        chart: result.chart,
+        ruleVersion: result.ruleVersion,
+        id: 'test-' + index,
+        label: 'Hồ sơ ' + (index + 1),
+        name: 'Hồ sơ ' + (index + 1),
+        savedAt: '',
+        forecastYear: '',
+      }
+    }),
+  )
+  await page.addInitScript(
+    (records) => localStorage.setItem('tuvi.local-charts.v1', JSON.stringify(records)),
+    charts,
+  )
   await page.goto('/so-sanh')
   for (const choice of await page.getByRole('checkbox').all()) await choice.check()
   const sheets = page.locator('.comparison-grid .branch-chart')
   await expect(sheets).toHaveCount(4)
   for (const width of [1440, 1024, 390]) {
     await page.setViewportSize({ width, height: 840 })
-    const result = await sheets.evaluateAll(items => items.map(item => {
-      const dimensions = item.getBoundingClientRect()
-      return { width: dimensions.width, height: dimensions.height,
-        overflow: (item.closest('.chart-scroll')?.scrollWidth ?? 0) - (item.closest('.chart-scroll')?.clientWidth ?? 0) }
-    }))
+    const result = await sheets.evaluateAll((items) =>
+      items.map((item) => {
+        const dimensions = item.getBoundingClientRect()
+        return {
+          width: dimensions.width,
+          height: dimensions.height,
+          overflow:
+            (item.closest('.chart-scroll')?.scrollWidth ?? 0) -
+            (item.closest('.chart-scroll')?.clientWidth ?? 0),
+        }
+      }),
+    )
     for (const sheet of result) {
       expect(Math.abs(sheet.width - result[0]!.width)).toBeLessThan(1)
       expect(Math.abs(sheet.height - result[0]!.height)).toBeLessThan(1)

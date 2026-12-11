@@ -9,9 +9,18 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {CalendarController.class, NatalController.class, BaziController.class, BoneWeightController.class})
+@RestControllerAdvice(
+        assignableTypes = {
+            CalendarController.class,
+            NatalController.class,
+            BaziController.class,
+            BoneWeightController.class
+        })
 class ApiErrors {
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({
+        MethodArgumentNotValidException.class,
+        HttpMessageNotReadableException.class
+    })
     ResponseEntity<ProblemDetail> invalidBody() {
         return badRequest("Kiểm tra các trường bắt buộc cùng định dạng ngày và giờ.");
     }

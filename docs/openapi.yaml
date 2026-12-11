@@ -128,7 +128,13 @@ paths:
               required: [birth, criteria]
               properties:
                 birth: { $ref: '#/components/schemas/ChartBirth' }
-                criteria: { type: array, minItems: 1, maxItems: 24, items: { $ref: '#/components/schemas/WeightedCondition' } }
+                criteria:
+                  {
+                    type: array,
+                    minItems: 1,
+                    maxItems: 24,
+                    items: { $ref: '#/components/schemas/WeightedCondition' },
+                  }
       responses:
         '200':
           description: User-defined custom score and contributions
@@ -421,7 +427,8 @@ components:
             - type: 'null'
     NatalChart:
       type: object
-      required: [gender, lifeBranch, bodyBranch, bureau, bureauName, napAm, tuan, triet, palaces, effectiveMonth]
+      required:
+        [gender, lifeBranch, bodyBranch, bureau, bureauName, napAm, tuan, triet, palaces, effectiveMonth]
       properties:
         gender: { $ref: '#/components/schemas/Gender' }
         lifeBranch: { type: integer, minimum: 0, maximum: 11 }
@@ -565,7 +572,21 @@ components:
         natal: { $ref: '#/components/schemas/NatalResult' }
         fortune:
           type: object
-          required: [ruleVersion, natalRuleVersion, year, canChi, nominalAge, annualBranch, minorBranch, decade, month, monthBranch, annualStars, monthlyStars]
+          required:
+            [
+              ruleVersion,
+              natalRuleVersion,
+              year,
+              canChi,
+              nominalAge,
+              annualBranch,
+              minorBranch,
+              decade,
+              month,
+              monthBranch,
+              annualStars,
+              monthlyStars,
+            ]
           properties:
             ruleVersion: { type: string }
             natalRuleVersion: { type: string }
@@ -629,7 +650,21 @@ components:
           maxItems: 4
           items:
             type: object
-            required: [name, stem, branch, stemElement, branchElement, yang, branchYang, tenGod, napAm, lifeStage, voidBranches, hidden]
+            required:
+              [
+                name,
+                stem,
+                branch,
+                stemElement,
+                branchElement,
+                yang,
+                branchYang,
+                tenGod,
+                napAm,
+                lifeStage,
+                voidBranches,
+                hidden,
+              ]
             properties:
               name: { type: string }
               stem: { type: string }
@@ -641,7 +676,7 @@ components:
               tenGod: { type: string }
               napAm: { type: string }
               lifeStage: { type: string }
-              voidBranches: { type: array, items: {type: string} }
+              voidBranches: { type: array, items: { type: string } }
               hidden:
                 type: array
                 items:

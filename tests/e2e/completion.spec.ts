@@ -35,11 +35,18 @@ test('applies the selected leap-month convention in the natal web form', async (
   await expect(page.getByRole('status')).toContainText('Tháng dùng để an sao: 3')
 })
 
-test('runs protected server verification and persists an engineer schedule', async ({ browser, baseURL, request }) => {
+test('runs protected server verification and persists an engineer schedule', async ({
+  browser,
+  baseURL,
+  request,
+}) => {
   expect((await request.get('/api/v1/internal/diagnostics/checks')).status()).toBe(401)
   const password = process.env.TUVI_ENGINEERING_PASSWORD
   expect(password).toBeTruthy()
-  const context = await browser.newContext({ baseURL, httpCredentials: { username: 'engineer', password: password! } })
+  const context = await browser.newContext({
+    baseURL,
+    httpCredentials: { username: 'engineer', password: password! },
+  })
   try {
     const page = await context.newPage()
     await page.goto('/api/testering/checks')

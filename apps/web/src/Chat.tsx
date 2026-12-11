@@ -6,10 +6,17 @@ import { useQueryClient } from '@tanstack/react-query'
 import { AccountAuth } from './Account'
 import { accountKey, getChat, postChat, useAccount, usernamePattern, validUsername } from './account-api'
 
-interface Message { id: number; sender: string; recipient: string; body: string; sentAt: string; revoked: boolean }
+interface Message {
+  id: number
+  sender: string
+  recipient: string
+  body: string
+  sentAt: string
+  revoked: boolean
+}
 
 function mergeMessages(current: Message[], additions: Message[]) {
-  const byId = new Map(current.map(message => [message.id, message]))
+  const byId = new Map(current.map((message) => [message.id, message]))
   for (const message of additions) {
     if (!byId.get(message.id)?.revoked) byId.set(message.id, message)
   }
@@ -51,20 +58,31 @@ export function ChatScreen() {
     let connection: WebSocket
     const load = () => {
       if (peer && peer !== me && validUsername(peer)) {
-        void getChat<Message[]>('messages?peer=' + encodeURIComponent(peer), { signal: controller.signal }).then(recent => {
-          setMessages(items => mergeMessages(items, recent))
-          setOlder(recent.length === 50)
-        }).catch(error => { if (!controller.signal.aborted) setError(error.message) })
+        void getChat<Message[]>('messages?peer=' + encodeURIComponent(peer), { signal: controller.signal })
+          .then((recent) => {
+            setMessages((items) => mergeMessages(items, recent))
+            setOlder(recent.length === 50)
+          })
+          .catch((error) => {
+            if (!controller.signal.aborted) setError(error.message)
+          })
       }
-      void getChat<string[]>('contacts', { signal: controller.signal }).then(incoming => setContacts(current => [...new Set([...current, ...incoming])].slice(0, 40)))
-        .catch(error => { if (!controller.signal.aborted) setError(error.message) })
+      void getChat<string[]>('contacts', { signal: controller.signal })
+        .then((incoming) => setContacts((current) => [...new Set([...current, ...incoming])].slice(0, 40)))
+        .catch((error) => {
+          if (!controller.signal.aborted) setError(error.message)
+        })
     }
     function connect() {
       const url = new URL('/api/v1/chat/socket', window.location.href)
       url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       connection = new WebSocket(url)
       socket.current = connection
-      connection.onopen = () => { setOnline(true); delay = 1000; load() }
+      connection.onopen = () => {
+        setOnline(true)
+        delay = 1000
+        load()
+      }
       connection.onmessage = (event: MessageEvent<string>) => {
         const message = JSON.parse(event.data) as Message | { error: string }
         if ('error' in message) {
@@ -75,16 +93,20 @@ export function ChatScreen() {
           return
         }
         const partner = message.sender === me ? message.recipient : message.sender
-        if (partner === peer) setMessages(items => mergeMessages(items, [message]))
-        if (message.sender === me && pending.current?.peer === partner && pending.current.text === message.body) {
+        if (partner === peer) setMessages((items) => mergeMessages(items, [message]))
+        if (
+          message.sender === me &&
+          pending.current?.peer === partner &&
+          pending.current.text === message.body
+        ) {
           clearTimeout(pending.current.timer)
           pending.current = null
           setSending(false)
-          setDraft(text => text.trim() === message.body ? '' : text)
+          setDraft((text) => (text.trim() === message.body ? '' : text))
         }
-        setContacts(items => [partner, ...items.filter(item => item !== partner)].slice(0, 40))
+        setContacts((items) => [partner, ...items.filter((item) => item !== partner)].slice(0, 40))
       }
-      connection.onclose = event => {
+      connection.onclose = (event) => {
         if (controller.signal.aborted) return
         setOnline(false)
         if (event.code === 1008) {
@@ -121,9 +143,11 @@ export function ChatScreen() {
     if (!messages.length || busy) return
     setBusy(true)
     try {
-      const earlier = await getChat<Message[]>('messages?peer=' + encodeURIComponent(peer) + '&before=' + messages[0]!.id)
+      const earlier = await getChat<Message[]>(
+        'messages?peer=' + encodeURIComponent(peer) + '&before=' + messages[0]!.id,
+      )
       if (new URLSearchParams(location.search).get('voi') !== peer) return
-      setMessages(items => mergeMessages(items, earlier))
+      setMessages((items) => mergeMessages(items, earlier))
       setOlder(earlier.length === 50)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Không tải được tin cũ.')
@@ -132,81 +156,169 @@ export function ChatScreen() {
     }
   }
 
-  return <>
-    {error && <p className="error" role="alert">{error}</p>}
-    {account.isPending ? <p role="status">Đang kiểm tra phiên đăng nhập…</p> : !me ? <AccountAuth/> :
-      <section className="panel search-panel silk-panel">
-        <div className="chat-top"><strong>@{me}</strong><span role="status">{online ? t('Đã kết nối') : 'Đang kết nối…'}</span>
-          <button className="secondary-button" type="button" onClick={async () => {
-            setError('')
-            try {
-              await postChat('logout')
-              clearTimeout(pending.current?.timer)
-              pending.current = null
-              cache.setQueryData(accountKey, null)
-              setContacts([])
-              setDraft('')
-              setSending(false)
-            }
-            catch (failure) { setError(failure instanceof Error ? failure.message : 'Chưa đăng xuất được.') }
-          }}>{t('Đăng xuất')}</button>
-        </div>
-        <div className="chat-layout">
-          <aside className="chat-contacts">
-        <form onSubmit={openContact}>
-          <label>{t('Nhắn cho tài khoản')}<input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required/></label>
-          <button type="submit" className="primary-button">{t('Mở cuộc trò chuyện')}</button>
-        </form>
-        {contacts.length > 0 && <div className="chat-contact-list" aria-label="Trò chuyện gần đây">
-          {contacts.map(name => <button type="button" className="secondary-button" key={name}
-            aria-pressed={name === peer} onClick={() => { setError(''); setParams({ voi: name }) }}>@{name}</button>)}
-        </div>}
-          </aside>
-          <div className="chat-conversation">
-        {peer && peer !== me && validUsername(peer) ? <>
-          <h2>Trò chuyện với @{peer}</h2>
-          {older && <button className="secondary-button" type="button" disabled={busy} onClick={() => void loadEarlier()}>Tải tin cũ hơn</button>}
-          <div ref={thread} className="chat-thread" role="log" aria-label="Nội dung trò chuyện">
-            {messages.map(message => <div className={message.sender === me ? 'message-out' : undefined} key={message.id}>
-              <span>{message.revoked ? 'Tin nhắn đã được thu hồi' : message.body}</span>
-              <small>{new Date(message.sentAt).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' })}</small>
-              {!message.revoked && message.sender === me && <button type="button" className="chat-retract"
-                onClick={async () => {
-                  setError('')
-                  try {
-                    await postChat('retract', { id: message.id })
-                    setMessages(items => mergeMessages(items, [{ ...message, revoked: true, body: '' }]))
-                  } catch (failure) {
-                    setError(failure instanceof Error ? failure.message : 'Không thu hồi được tin nhắn.')
-                  }
-                }}>{t('Thu hồi')}</button>}
-            </div>)}
-          </div>
-          <form className="chat-top" onSubmit={event => {
-            event.preventDefault()
-            const text = draft.trim()
-            if (!text || pending.current || socket.current?.readyState !== WebSocket.OPEN) return
-            pending.current = { peer, text, timer: window.setTimeout(() => {
-              pending.current = null
-              setSending(false)
-              setError('Chưa nhận được xác nhận gửi. Kiểm tra cuộc trò chuyện trước khi gửi lại.')
-            }, 7000) }
-            socket.current.send(JSON.stringify({ to: peer, text }))
-            setSending(true)
-            setError('')
-          }}>
-            <label>{t('Tin nhắn')}<textarea value={draft} rows={1} onChange={event => setDraft(event.target.value)} maxLength={1000} required
-              onKeyDown={event => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault()
-                  event.currentTarget.form?.requestSubmit()
+  return (
+    <>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {account.isPending ? (
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      ) : !me ? (
+        <AccountAuth />
+      ) : (
+        <section className="panel search-panel silk-panel">
+          <div className="chat-top">
+            <strong>@{me}</strong>
+            <span role="status">{online ? t('Đã kết nối') : 'Đang kết nối…'}</span>
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={async () => {
+                setError('')
+                try {
+                  await postChat('logout')
+                  clearTimeout(pending.current?.timer)
+                  pending.current = null
+                  cache.setQueryData(accountKey, null)
+                  setContacts([])
+                  setDraft('')
+                  setSending(false)
+                } catch (failure) {
+                  setError(failure instanceof Error ? failure.message : 'Chưa đăng xuất được.')
                 }
-              }}/></label>
-            <button type="submit" className="primary-button" disabled={!online || sending}>{sending ? 'Đang gửi…' : t('Gửi')}</button>
-          </form>
-        </> : <p className="chat-placeholder">Chọn cuộc trò chuyện hoặc nhập tên tài khoản để bắt đầu.</p>}
+              }}
+            >
+              {t('Đăng xuất')}
+            </button>
           </div>
-        </div>
-      </section>}
-  </>
+          <div className="chat-layout">
+            <aside className="chat-contacts">
+              <form onSubmit={openContact}>
+                <label>
+                  {t('Nhắn cho tài khoản')}
+                  <input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required />
+                </label>
+                <button type="submit" className="primary-button">
+                  {t('Mở cuộc trò chuyện')}
+                </button>
+              </form>
+              {contacts.length > 0 && (
+                <div className="chat-contact-list" aria-label="Trò chuyện gần đây">
+                  {contacts.map((name) => (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      key={name}
+                      aria-pressed={name === peer}
+                      onClick={() => {
+                        setError('')
+                        setParams({ voi: name })
+                      }}
+                    >
+                      @{name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </aside>
+            <div className="chat-conversation">
+              {peer && peer !== me && validUsername(peer) ? (
+                <>
+                  <h2>Trò chuyện với @{peer}</h2>
+                  {older && (
+                    <button
+                      className="secondary-button"
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void loadEarlier()}
+                    >
+                      Tải tin cũ hơn
+                    </button>
+                  )}
+                  <div ref={thread} className="chat-thread" role="log" aria-label="Nội dung trò chuyện">
+                    {messages.map((message) => (
+                      <div className={message.sender === me ? 'message-out' : undefined} key={message.id}>
+                        <span>{message.revoked ? 'Tin nhắn đã được thu hồi' : message.body}</span>
+                        <small>
+                          {new Date(message.sentAt).toLocaleString('vi-VN', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                          })}
+                        </small>
+                        {!message.revoked && message.sender === me && (
+                          <button
+                            type="button"
+                            className="chat-retract"
+                            onClick={async () => {
+                              setError('')
+                              try {
+                                await postChat('retract', { id: message.id })
+                                setMessages((items) =>
+                                  mergeMessages(items, [{ ...message, revoked: true, body: '' }]),
+                                )
+                              } catch (failure) {
+                                setError(
+                                  failure instanceof Error ? failure.message : 'Không thu hồi được tin nhắn.',
+                                )
+                              }
+                            }}
+                          >
+                            {t('Thu hồi')}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <form
+                    className="chat-top"
+                    onSubmit={(event) => {
+                      event.preventDefault()
+                      const text = draft.trim()
+                      if (!text || pending.current || socket.current?.readyState !== WebSocket.OPEN) return
+                      pending.current = {
+                        peer,
+                        text,
+                        timer: window.setTimeout(() => {
+                          pending.current = null
+                          setSending(false)
+                          setError('Chưa nhận được xác nhận gửi. Kiểm tra cuộc trò chuyện trước khi gửi lại.')
+                        }, 7000),
+                      }
+                      socket.current.send(JSON.stringify({ to: peer, text }))
+                      setSending(true)
+                      setError('')
+                    }}
+                  >
+                    <label>
+                      {t('Tin nhắn')}
+                      <textarea
+                        value={draft}
+                        rows={1}
+                        onChange={(event) => setDraft(event.target.value)}
+                        maxLength={1000}
+                        required
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                            event.preventDefault()
+                            event.currentTarget.form?.requestSubmit()
+                          }
+                        }}
+                      />
+                    </label>
+                    <button type="submit" className="primary-button" disabled={!online || sending}>
+                      {sending ? 'Đang gửi…' : t('Gửi')}
+                    </button>
+                  </form>
+                </>
+              ) : (
+                <p className="chat-placeholder">Chọn cuộc trò chuyện hoặc nhập tên tài khoản để bắt đầu.</p>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+    </>
+  )
 }

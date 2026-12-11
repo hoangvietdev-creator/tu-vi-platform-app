@@ -8,8 +8,16 @@ test('checks the 1978 fixture, year timeline, house age and full bone tables', a
   await page.getByLabel('Năm xem sao hạn').fill('2024')
   await page.getByRole('button', { name: 'Xem niên vận và sao lưu' }).click()
   const summary = page.locator('.annual-summary')
-  for (const line of ['47 tuổi mụ', '07/02/1978 đến 27/01/1979', 'Thổ Tú', 'Ngũ Mộ', 'Thố Lộng Nguyệt',
-    'Hỏa và Hỏa · Bình hòa', 'Mậu gặp Giáp · Tương khắc', 'Ngọ gặp Thìn · Bình hòa']) {
+  for (const line of [
+    '47 tuổi mụ',
+    '07/02/1978 đến 27/01/1979',
+    'Thổ Tú',
+    'Ngũ Mộ',
+    'Thố Lộng Nguyệt',
+    'Hỏa và Hỏa · Bình hòa',
+    'Mậu gặp Giáp · Tương khắc',
+    'Ngọ gặp Thìn · Bình hòa',
+  ]) {
     await expect(summary).toContainText(line)
   }
   await expect(page.locator('.annual-timeline tbody tr')).toHaveCount(21)
@@ -31,7 +39,9 @@ test('checks the 1978 fixture, year timeline, house age and full bone tables', a
   await expect(page.locator('.weight-reference-grid details').first().locator('tbody tr')).toHaveCount(60)
 })
 
-test('supports alternative, required, and negative criteria selected on the fixed chart', async ({ page }) => {
+test('supports alternative, required, and negative criteria selected on the fixed chart', async ({
+  page,
+}) => {
   await page.goto('/truy-xuat-la-so')
   await page.getByLabel('Từ ngày').fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
@@ -51,10 +61,14 @@ test('supports alternative, required, and negative criteria selected on the fixe
   await expect(page.locator('tbody tr')).toHaveCount(24)
 })
 
-test('publishes and withdraws consent for three accounts, and recalls only the sender’s chat message', async ({ browser, baseURL, request }) => {
+test('publishes and withdraws consent for three accounts, and recalls only the sender’s chat message', async ({
+  browser,
+  baseURL,
+  request,
+}) => {
   const contexts = await Promise.all(Array.from({ length: 3 }, () => browser.newContext({ baseURL })))
   const id = Date.now().toString(36)
-  const names = ['test_a_', 'test_b_', 'test_c_'].map(prefix => prefix + id)
+  const names = ['test_a_', 'test_b_', 'test_c_'].map((prefix) => prefix + id)
   async function register(page: Page, name: string, index: number) {
     await page.goto('/tai-khoan?mode=register')
     const form = page.locator('.account-form')
@@ -71,7 +85,7 @@ test('publishes and withdraws consent for three accounts, and recalls only the s
     await expect(page.getByRole('status')).toContainText('Đã lưu thông tin')
   }
   try {
-    const [alice, bob, carol] = await Promise.all(contexts.map(context => context.newPage()))
+    const [alice, bob, carol] = await Promise.all(contexts.map((context) => context.newPage()))
     await register(alice!, names[0]!, 1)
     await register(bob!, names[1]!, 2)
     await register(carol!, names[2]!, 3)
@@ -103,7 +117,10 @@ test('publishes and withdraws consent for three accounts, and recalls only the s
   } finally {
     for (const context of contexts) {
       const csrf = await context.request.get('/api/v1/chat/csrf')
-      if (csrf.ok()) await context.request.post('/api/v1/chat/withdraw-consent', { headers: { 'X-CSRF-TOKEN': (await csrf.json()).token } })
+      if (csrf.ok())
+        await context.request.post('/api/v1/chat/withdraw-consent', {
+          headers: { 'X-CSRF-TOKEN': (await csrf.json()).token },
+        })
       await context.close()
     }
   }

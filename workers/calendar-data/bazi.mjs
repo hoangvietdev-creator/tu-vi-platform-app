@@ -12,12 +12,15 @@ for (let year = 1989; year <= 2050; year++) {
     if (!event) throw new Error(`Solar term missing for ${year}-${month + 1}`)
     const independent = new Date(reference[keys[month]].toYmdHms().replace(' ', 'T') + '+08:00')
     const difference = Math.abs(independent.getTime() - event.date.getTime())
-    if (!Number.isFinite(difference) || difference > 60_000) throw new Error(`Solar term disagreement: ${year}-${month + 1}`)
+    if (!Number.isFinite(difference) || difference > 60_000)
+      throw new Error(`Solar term disagreement: ${year}-${month + 1}`)
     largestDifference = Math.max(largestDifference, difference)
     const instant = new Date(Math.round(event.date.getTime() / 1000) * 1000).toISOString()
     rows.push(`${instant},${year},${month}`)
   }
 }
-writeFileSync(new URL('../../backend/calendar-engine/src/main/resources/bazi-terms.csv', import.meta.url),
-  '# UTC instant, Gregorian year, zero-based calendar month\n' + rows.join('\n') + '\n')
+writeFileSync(
+  new URL('../../backend/calendar-engine/src/main/resources/bazi-terms.csv', import.meta.url),
+  '# UTC instant, Gregorian year, zero-based calendar month\n' + rows.join('\n') + '\n',
+)
 console.log(`Compared ${rows.length} solar terms; maximum difference ${largestDifference / 1000}s`)

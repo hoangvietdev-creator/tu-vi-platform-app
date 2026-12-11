@@ -22,7 +22,7 @@ function SystemHealth() {
     fetch('/api/v1/internal/diagnostics/health', { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         if (!response.ok) throw new Error('Không thể tải chỉ số hệ thống.')
-        setSnapshot(await response.json() as Snapshot)
+        setSnapshot((await response.json()) as Snapshot)
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
@@ -40,32 +40,54 @@ function SystemHealth() {
     ['Luồng JVM', snapshot?.liveThreads, '', 1],
   ] as const
 
-  return <main>
-      <div className="heading"><div><h1>Giám sát hệ thống</h1><p>Chỉ số Spring Boot Actuator và Micrometer.</p></div>
-        <button onClick={() => setRefresh(refresh + 1)}>Làm mới</button></div>
+  return (
+    <main>
+      <div className="heading">
+        <div>
+          <h1>Giám sát hệ thống</h1>
+          <p>Chỉ số Spring Boot Actuator và Micrometer.</p>
+        </div>
+        <button onClick={() => setRefresh(refresh + 1)}>Làm mới</button>
+      </div>
       {error && <p role="alert">{error}</p>}
       <section aria-label="Trạng thái dịch vụ" className="status">
         <strong>{snapshot?.status ?? 'Chưa có dữ liệu'}</strong>
-        {snapshot && <time dateTime={snapshot.observedAt}>{new Date(snapshot.observedAt).toLocaleString('vi-VN')}</time>}
+        {snapshot && (
+          <time dateTime={snapshot.observedAt}>{new Date(snapshot.observedAt).toLocaleString('vi-VN')}</time>
+        )}
       </section>
       <section aria-label="Chỉ số tiến trình" className="metrics">
-        {metrics.map(([label, value, unit, multiplier]) => <article key={label}>
-          <h2>{label}</h2><p>{value == null ? 'Chưa có dữ liệu' : `${(value * multiplier).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${unit}`}</p>
-        </article>)}
+        {metrics.map(([label, value, unit, multiplier]) => (
+          <article key={label}>
+            <h2>{label}</h2>
+            <p>
+              {value == null
+                ? 'Chưa có dữ liệu'
+                : `${(value * multiplier).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} ${unit}`}
+            </p>
+          </article>
+        ))}
       </section>
-  </main>
+    </main>
+  )
 }
 
 function Testering() {
   const checks = window.location.pathname === '/api/testering/checks'
-  return <>
-    <header>
-      <a href="/api/testering">TuVi Testering</a>
-      <a href="/api/testering/health" aria-current={!checks ? 'page' : undefined}>Giám sát hệ thống</a>
-      <a href="/api/testering/checks" aria-current={checks ? 'page' : undefined}>Kiểm thử tự động</a>
-    </header>
-    {checks ? <Verification/> : <SystemHealth/>}
-  </>
+  return (
+    <>
+      <header>
+        <a href="/api/testering">TuVi Testering</a>
+        <a href="/api/testering/health" aria-current={!checks ? 'page' : undefined}>
+          Giám sát hệ thống
+        </a>
+        <a href="/api/testering/checks" aria-current={checks ? 'page' : undefined}>
+          Kiểm thử tự động
+        </a>
+      </header>
+      {checks ? <Verification /> : <SystemHealth />}
+    </>
+  )
 }
 
-createRoot(document.getElementById('root')!).render(<Testering/>)
+createRoot(document.getElementById('root')!).render(<Testering />)

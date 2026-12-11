@@ -2,5 +2,7 @@
   "name": "@tuvi/theme-system",
   "private": true,
   "type": "module",
-  "exports": { "./themes.css": "./themes.css" }
+  "exports": {
+    "./themes.css": "./themes.css"
+  }
 }

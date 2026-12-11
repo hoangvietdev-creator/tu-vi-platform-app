@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -18,10 +19,14 @@ import org.springframework.web.server.ResponseStatusException;
 class VerificationController {
     private final VerificationService checks;
 
-    VerificationController(VerificationService checks) { this.checks = checks; }
+    VerificationController(VerificationService checks) {
+        this.checks = checks;
+    }
 
     @GetMapping
-    ResponseEntity<VerificationService.Overview> overview() { return noStore(checks.overview()); }
+    ResponseEntity<VerificationService.Overview> overview() {
+        return noStore(checks.overview());
+    }
 
     @GetMapping("/csrf")
     ResponseEntity<Token> csrf(CsrfToken token) {
@@ -36,7 +41,8 @@ class VerificationController {
 
     @PostMapping("/run")
     ResponseEntity<VerificationService.Overview> run() {
-        if (!checks.manualRun()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Một lượt kiểm thử đang chạy.");
+        if (!checks.manualRun())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Một lượt kiểm thử đang chạy.");
         return noStore(checks.overview());
     }
 
@@ -45,5 +51,7 @@ class VerificationController {
     }
 
     record Token(String header, String token) {}
-    record ScheduleInput(@NotNull Boolean enabled, @NotNull @Min(1) @Max(10080) Integer intervalMinutes) {}
+
+    record ScheduleInput(
+            @NotNull Boolean enabled, @NotNull @Min(1) @Max(10080) Integer intervalMinutes) {}
 }

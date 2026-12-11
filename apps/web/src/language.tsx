@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react'
 
 export const languages = {
-  vi: 'Tiếng Việt', 'zh-CN': '简体中文', 'zh-TW': '繁體中文（臺灣）', ja: '日本語',
+  vi: 'Tiếng Việt',
+  'zh-CN': '简体中文',
+  'zh-TW': '繁體中文（臺灣）',
+  ja: '日本語',
 } as const
 export type Language = keyof typeof languages
 export const LanguageContext = createContext<Language>('vi')
@@ -92,7 +95,7 @@ const labels: Record<string, [string, string, string]> = {
   'Mở cuộc trò chuyện': ['打开对话', '開啟對話', '会話を開く'],
   'Trò chuyện gần đây': ['最近对话', '近期對話', '最近の会話'],
   'Tin nhắn': ['消息', '訊息', 'メッセージ'],
-  'Gửi': ['发送', '傳送', '送信'],
+  Gửi: ['发送', '傳送', '送信'],
   'Thu hồi': ['撤回', '收回', '送信取消'],
   'Đã kết nối': ['已连接', '已連線', '接続済み'],
   'Lưu tài khoản': ['保存资料', '儲存資料', 'プロフィールを保存'],
@@ -120,11 +123,15 @@ const labels: Record<string, [string, string, string]> = {
   'TÍNH TOÁN': ['推算', '推算', '計算'],
   'TRI THỨC': ['知识库', '知識庫', '資料'],
   'HỆ THỐNG': ['系统', '系統', 'システム'],
-  Mộc: ['木', '木', '木'], Hỏa: ['火', '火', '火'], Thủy: ['水', '水', '水'], Kim: ['金', '金', '金'], Thổ: ['土', '土', '土'],
+  Mộc: ['木', '木', '木'],
+  Hỏa: ['火', '火', '火'],
+  Thủy: ['水', '水', '水'],
+  Kim: ['金', '金', '金'],
+  Thổ: ['土', '土', '土'],
 }
 const order: Record<Exclude<Language, 'vi'>, number> = { 'zh-CN': 0, 'zh-TW': 1, ja: 2 }
 
 export function useText() {
   const language = useContext(LanguageContext)
-  return (label: string) => language === 'vi' ? label : labels[label]?.[order[language]] ?? label
+  return (label: string) => (language === 'vi' ? label : (labels[label]?.[order[language]] ?? label))
 }

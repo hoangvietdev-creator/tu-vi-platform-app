@@ -8,12 +8,41 @@ export const firstAnnualDay = dates[0]!
 export const stems = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý']
 export const animals = ['Chuột', 'Trâu', 'Hổ', 'Mèo', 'Rồng', 'Rắn', 'Ngựa', 'Dê', 'Khỉ', 'Gà', 'Chó', 'Lợn']
 export const starCycle = {
-  MALE: ['La Hầu', 'Thổ Tú', 'Thủy Diệu', 'Thái Bạch', 'Thái Dương', 'Vân Hớn', 'Kế Đô', 'Thái Âm', 'Mộc Đức'],
-  FEMALE: ['Kế Đô', 'Vân Hớn', 'Mộc Đức', 'Thái Âm', 'Thổ Tú', 'La Hầu', 'Thái Dương', 'Thái Bạch', 'Thủy Diệu'],
+  MALE: [
+    'La Hầu',
+    'Thổ Tú',
+    'Thủy Diệu',
+    'Thái Bạch',
+    'Thái Dương',
+    'Vân Hớn',
+    'Kế Đô',
+    'Thái Âm',
+    'Mộc Đức',
+  ],
+  FEMALE: [
+    'Kế Đô',
+    'Vân Hớn',
+    'Mộc Đức',
+    'Thái Âm',
+    'Thổ Tú',
+    'La Hầu',
+    'Thái Dương',
+    'Thái Bạch',
+    'Thủy Diệu',
+  ],
 }
 export const limitNames = {
   MALE: ['Huỳnh Tuyền', 'Tam Kheo', 'Ngũ Mộ', 'Thiên Tinh', 'Toán Tận', 'Thiên La', 'Địa Võng', 'Diêm Vương'],
-  FEMALE: ['Toán Tận', 'Thiên Tinh', 'Ngũ Mộ', 'Tam Kheo', 'Huỳnh Tuyền', 'Diêm Vương', 'Địa Võng', 'Thiên La'],
+  FEMALE: [
+    'Toán Tận',
+    'Thiên Tinh',
+    'Ngũ Mộ',
+    'Tam Kheo',
+    'Huỳnh Tuyền',
+    'Diêm Vương',
+    'Địa Võng',
+    'Thiên La',
+  ],
 }
 // Explicit age rows in the reference. The two-age cells are significant.
 export const limitAges = [
@@ -26,21 +55,40 @@ export const limitAges = [
   [16, 25, 34, 43, 52, 61, 69, 70, 78, 87, 96],
   [17, 26, 35, 44, 53, 62, 71, 79, 80, 88, 97],
 ]
-export const fortunes = ['Thử Quy Điền', 'Ngưu Hồi Sơn', 'Hổ Nhập Nội', 'Miêu/Thố Lộng Nguyệt', 'Long Đắc Vũ',
-  'Xà Hãm Tỉnh', 'Mã Trúng Đao', 'Dương Hồi Ngàn', 'Hầu Thực Quả', 'Kê Hồi Viên', 'Cẩu Cuồng Phong', 'Trư Phùng Hỏa']
+export const fortunes = [
+  'Thử Quy Điền',
+  'Ngưu Hồi Sơn',
+  'Hổ Nhập Nội',
+  'Miêu/Thố Lộng Nguyệt',
+  'Long Đắc Vũ',
+  'Xà Hãm Tỉnh',
+  'Mã Trúng Đao',
+  'Dương Hồi Ngàn',
+  'Hầu Thực Quả',
+  'Kê Hồi Viên',
+  'Cẩu Cuồng Phong',
+  'Trư Phùng Hỏa',
+]
 const elements = ['Mộc', 'Hỏa', 'Thổ', 'Kim', 'Thủy']
 // Order and element variant shared with the natal nạp âm table. Generated calendar boundaries use LunarDate.
-const napAmElements = [3, 1, 0, 2, 3, 1, 4, 2, 3, 0, 4, 2, 1, 0, 4, 3, 1, 0, 2, 3, 1, 4, 2, 3, 0, 4, 2, 1, 0, 4]
+const napAmElements = [
+  3, 1, 0, 2, 3, 1, 4, 2, 3, 0, 4, 2, 1, 0, 4, 3, 1, 0, 2, 3, 1, 4, 2, 3, 0, 4, 2, 1, 0, 4,
+]
 const mod = (value: number, by: number) => ((value % by) + by) % by
 
 export function lunarYearFor(date: string) {
   if (date < firstAnnualDay || date >= dates[dates.length - 1]!) return undefined
-  const next = dates.findIndex(start => date < start)
+  const next = dates.findIndex((start) => date < start)
   return minAnnualYear + next - 1
 }
 
 export function currentVietnamYear() {
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const today = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date())
   return lunarYearFor(today) ?? Math.min(maxAnnualYear, Number(today.slice(0, 4)))
 }
 
@@ -55,8 +103,12 @@ export function birthYearRange(year: number) {
 export function yearPair(year: number) {
   const stem = mod(year - 4, 10)
   const branch = mod(year - 4, 12)
-  return { stem, branch, label: stems[stem] + ' ' + branches[branch],
-    element: napAmElements[Math.floor(mod(year - 4, 60) / 2)]! }
+  return {
+    stem,
+    branch,
+    label: stems[stem] + ' ' + branches[branch],
+    element: napAmElements[Math.floor(mod(year - 4, 60) / 2)]!,
+  }
 }
 
 function elementRelation(first: number, second: number) {
@@ -81,12 +133,16 @@ export function annualRow(birthYear: number, year: number, gender: Gender) {
   const age = year - birthYear + 1
   // Honor externally checked Vận Niên fixtures without extrapolating an unverified assignment rule.
   const fortune = birthYear === 1978 && year === 2024 && gender === 'MALE' ? 'Thố Lộng Nguyệt' : null
-  const stemRelation = mod(view.stem - person.stem, 10) === 5 ? 'Tương hợp'
-    : elementRelation(Math.floor(person.stem / 2), Math.floor(view.stem / 2))
+  const stemRelation =
+    mod(view.stem - person.stem, 10) === 5
+      ? 'Tương hợp'
+      : elementRelation(Math.floor(person.stem / 2), Math.floor(view.stem / 2))
   return {
-    year, canChi: view.label, age,
-    star: age < 10 ? null : starCycle[gender][mod(age - 1, 9)] ?? null,
-    limit: limitNames[gender][limitAges.findIndex(ages => ages.includes(age))] ?? null,
+    year,
+    canChi: view.label,
+    age,
+    star: age < 10 ? null : (starCycle[gender][mod(age - 1, 9)] ?? null),
+    limit: limitNames[gender][limitAges.findIndex((ages) => ages.includes(age))] ?? null,
     fortune,
     elements: `Kết hợp giữa ${elements[person.element]} và ${elements[view.element]} · ${elementRelation(person.element, view.element)}`,
     stem: `${stems[person.stem]} gặp ${stems[view.stem]} · ${stemRelation}`,
@@ -95,7 +151,12 @@ export function annualRow(birthYear: number, year: number, gender: Gender) {
 }
 
 const floors = ['Nhất Cát', 'Nhì Nghi', 'Tam Địa Sát', 'Tứ Tấn Tài', 'Ngũ Thọ Tử', 'Lục Hoang Ốc']
-const kimLau = new Map([[1, 'Kim Lâu Thân'], [3, 'Kim Lâu Thê'], [6, 'Kim Lâu Tử'], [8, 'Kim Lâu Súc']])
+const kimLau = new Map([
+  [1, 'Kim Lâu Thân'],
+  [3, 'Kim Lâu Thê'],
+  [6, 'Kim Lâu Tử'],
+  [8, 'Kim Lâu Súc'],
+])
 
 export function houseAge(birthYear: number, year: number) {
   const age = year - birthYear + 1
@@ -108,7 +169,8 @@ export function houseAge(birthYear: number, year: number) {
   const goodPalace = [0, 1, 3].includes(floor)
   const violations = Number(taiYear < 3) + Number(kimLau.has(mod(age, 9))) + Number(!goodPalace)
   return {
-    age, violations,
+    age,
+    violations,
     assessment: violations === 0 ? 'Hợp · Được tuổi' : violations === 1 ? 'Phạm nhẹ' : 'Kiêng kỵ · Phạm nặng',
     tamTai: taiYear < 3 ? `Năm thứ ${taiYear + 1} của Tam Tai` : 'Không phạm',
     kimLau: kimLau.get(mod(age, 9)) ?? 'Không phạm',

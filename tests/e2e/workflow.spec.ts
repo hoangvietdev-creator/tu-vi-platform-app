@@ -69,7 +69,9 @@ test('switches themes without resetting an active form and restores the selected
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await expect(page.locator('.chart-center')).toContainText('1/1/2025')
   const lookupRequests: string[] = []
-  page.on('request', request => { if (request.url().includes('/api/v1/calendar/')) lookupRequests.push(request.url()) })
+  page.on('request', (request) => {
+    if (request.url().includes('/api/v1/calendar/')) lookupRequests.push(request.url())
+  })
   for (const theme of ['porcelain-blue', 'ink-wash', 'black-vermilion', 'antique-paper', 'jade-gold']) {
     await page.locator('.appearance-bar').getByLabel('Giao diện').selectOption(theme)
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
@@ -79,7 +81,7 @@ test('switches themes without resetting an active form and restores the selected
   expect(lookupRequests).toHaveLength(0)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'antique-paper')
-  expect(await page.locator('body').evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(390)
+  expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
 test('searches the star catalog without Vietnamese accents', async ({ page }) => {
@@ -89,7 +91,11 @@ test('searches the star catalog without Vietnamese accents', async ({ page }) =>
   await expect(page.getByRole('listitem')).toHaveText('Hỷ Thần')
 })
 
-test('protects Testering and displays real health after engineering authentication', async ({ browser, request, baseURL }) => {
+test('protects Testering and displays real health after engineering authentication', async ({
+  browser,
+  request,
+  baseURL,
+}) => {
   const anonymous = await request.get('/api/testering')
   expect(anonymous.status()).toBe(401)
   expect((await request.get('/api/v1/internal/diagnostics/health')).status()).toBe(401)

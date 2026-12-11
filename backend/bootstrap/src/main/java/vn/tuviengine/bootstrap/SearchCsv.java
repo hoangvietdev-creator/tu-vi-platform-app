@@ -2,7 +2,9 @@ package vn.tuviengine.bootstrap;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
 import jakarta.servlet.http.HttpServletResponse;
+
 import vn.tuviengine.calendar.VietnameseCalendar;
 
 import java.io.IOException;
@@ -13,7 +15,8 @@ final class SearchCsv {
     private SearchCsv() {}
 
     static <T> T readQuery(String encoded, ObjectMapper mapper, Class<T> type) {
-        if (encoded.length() > 8000) throw new IllegalArgumentException("Truy vấn xuất tệp quá dài.");
+        if (encoded.length() > 8000)
+            throw new IllegalArgumentException("Truy vấn xuất tệp quá dài.");
         try {
             T result = mapper.readValue(encoded, type);
             if (result != null) return result;
@@ -23,7 +26,8 @@ final class SearchCsv {
         throw new IllegalArgumentException("Truy vấn xuất tệp không hợp lệ.");
     }
 
-    static PrintWriter open(HttpServletResponse response, String filename, String... headers) throws IOException {
+    static PrintWriter open(HttpServletResponse response, String filename, String... headers)
+            throws IOException {
         response.setContentType("text/csv");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");

@@ -27,7 +27,8 @@ const terms = Array.from({ length: 63 }, (_, i) => 1988 + i).flatMap((year) =>
   }),
 )
 
-const anchors = terms.filter(({ longitude }) => longitude === 270)
+const anchors = terms
+  .filter(({ longitude }) => longitude === 270)
   .map(({ day, year }) => ({ index: phases.findLastIndex((start) => start <= day), year }))
 const rows = []
 for (let i = 0; i + 1 < anchors.length; i++) {
@@ -35,15 +36,21 @@ for (let i = 0; i + 1 < anchors.length; i++) {
   const next = anchors[i + 1]
   const count = next.index - first.index
   if (count !== 12 && count !== 13) throw new Error(`Unexpected lunation count ${count}`)
-  const leapAt = count === 13 ? phases.findIndex((day, index) =>
-    index > first.index && index < next.index &&
-    !terms.some((term) => day <= term.day && term.day < phases[index + 1])) : -1
+  const leapAt =
+    count === 13
+      ? phases.findIndex(
+          (day, index) =>
+            index > first.index &&
+            index < next.index &&
+            !terms.some((term) => day <= term.day && term.day < phases[index + 1]),
+        )
+      : -1
   if (count === 13 && leapAt === -1) throw new Error(`Unresolved leap month ${first.year}`)
   let lunarYear = first.year
   let month = 11
   for (let j = first.index; j < next.index; j++) {
     if (j > first.index && j !== leapAt) {
-      month = month % 12 + 1
+      month = (month % 12) + 1
       if (month === 1) lunarYear++
     }
     rows.push({ start: phases[j], end: phases[j + 1], year: lunarYear, month, leap: j === leapAt })
@@ -59,8 +66,12 @@ for (const row of included) {
     // Set civil fields explicitly so the cross-check is independent of host timezone.
     const [year, month, date] = iso(day).split('-').map(Number)
     const reference = new SolarDate({ year, month, day: date }).toLunarDate().get()
-    if (reference.day !== day - row.start + 1 || reference.month !== row.month ||
-        reference.year !== row.year || Boolean(reference.leap_month) !== row.leap) {
+    if (
+      reference.day !== day - row.start + 1 ||
+      reference.month !== row.month ||
+      reference.year !== row.year ||
+      Boolean(reference.leap_month) !== row.leap
+    ) {
       differences.push(iso(day))
     }
   }
@@ -68,7 +79,10 @@ for (const row of included) {
 if (differences.length) throw new Error(`Disagreement with Vietnamese reference: ${differences.join(', ')}`)
 console.log(`Compared ${max - min + 1} civil days across ${included.length} lunar months: zero disagreements`)
 
-const csv = included.map(({ start, end, year, month, leap }) =>
-  [iso(start), end - start, year, month, Number(leap)].join(',')).join('\n')
-writeFileSync(new URL('../../backend/calendar-engine/src/main/resources/lunar-months.csv', import.meta.url),
-  `# First civil day, days, lunar year, lunar month, leap (0/1)\n${csv}\n`)
+const csv = included
+  .map(({ start, end, year, month, leap }) => [iso(start), end - start, year, month, Number(leap)].join(','))
+  .join('\n')
+writeFileSync(
+  new URL('../../backend/calendar-engine/src/main/resources/lunar-months.csv', import.meta.url),
+  `# First civil day, days, lunar year, lunar month, leap (0/1)\n${csv}\n`,
+)

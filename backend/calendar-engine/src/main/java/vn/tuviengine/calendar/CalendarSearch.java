@@ -1,10 +1,10 @@
 package vn.tuviengine.calendar;
 
+import static vn.tuviengine.calendar.VietnameseCalendar.requireSupported;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-
-import static vn.tuviengine.calendar.VietnameseCalendar.requireSupported;
 
 public final class CalendarSearch {
     private final VietnameseCalendar calendar;
@@ -19,7 +19,9 @@ public final class CalendarSearch {
         if (query.from().isAfter(query.through())) {
             throw new IllegalArgumentException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         }
-        if (query.after() != null && (query.after().isBefore(query.from()) || query.after().isAfter(query.through()))) {
+        if (query.after() != null
+                && (query.after().isBefore(query.from())
+                        || query.after().isAfter(query.through()))) {
             throw new IllegalArgumentException("Mốc phân trang nằm ngoài khoảng truy xuất.");
         }
         if (query.limit() < 1 || query.limit() > 100) {
@@ -38,8 +40,10 @@ public final class CalendarSearch {
             if (matches.size() == query.limit()) {
                 return new Page(List.copyOf(matches), matches.getLast().day().solarDate(), false);
             }
-            var intervals = query.hourBranch() == null ? List.<VietnameseCalendar.BirthInterval>of()
-                    : calendar.intervals(day, query.hourBranch());
+            var intervals =
+                    query.hourBranch() == null
+                            ? List.<VietnameseCalendar.BirthInterval>of()
+                            : calendar.intervals(day, query.hourBranch());
             matches.add(new Match(day, intervals));
         }
         return new Page(List.copyOf(matches), null, true);
@@ -59,8 +63,20 @@ public final class CalendarSearch {
         }
     }
 
-    public record Query(LocalDate from, LocalDate through, Integer lunarMonth, Integer lunarDay, Boolean leap,
-                        Integer yearBranch, Integer dayBranch, Integer hourBranch, LocalDate after, int limit) {}
-    public record Match(VietnameseCalendar.Day day, List<VietnameseCalendar.BirthInterval> intervals) {}
+    public record Query(
+            LocalDate from,
+            LocalDate through,
+            Integer lunarMonth,
+            Integer lunarDay,
+            Boolean leap,
+            Integer yearBranch,
+            Integer dayBranch,
+            Integer hourBranch,
+            LocalDate after,
+            int limit) {}
+
+    public record Match(
+            VietnameseCalendar.Day day, List<VietnameseCalendar.BirthInterval> intervals) {}
+
     public record Page(List<Match> matches, LocalDate nextAfter, boolean complete) {}
 }

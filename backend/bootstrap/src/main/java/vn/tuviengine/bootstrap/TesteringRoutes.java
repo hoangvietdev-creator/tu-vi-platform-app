@@ -1,6 +1,7 @@
 package vn.tuviengine.bootstrap;
 
 import io.micrometer.core.instrument.MeterRegistry;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.actuate.health.HealthEndpoint;
 import org.springframework.context.annotation.Configuration;
@@ -19,7 +20,9 @@ import java.time.Instant;
 @RequestMapping("/api/testering")
 class TesteringRoutes {
     @GetMapping({"", "/", "/health", "/checks"})
-    String home() { return "forward:/api/testering/index.html"; }
+    String home() {
+        return "forward:/api/testering/index.html";
+    }
 
     @Configuration(proxyBeanMethods = false)
     static class Assets implements WebMvcConfigurer {
@@ -53,8 +56,12 @@ class DiagnosticsController {
     @GetMapping("/health")
     @ResponseBody
     Snapshot snapshot() {
-        return new Snapshot(Instant.now(), health.health().getStatus().getCode(), gauge("process.uptime"),
-                gauge("process.cpu.usage"), sum("jvm.memory.used", "area", "heap"),
+        return new Snapshot(
+                Instant.now(),
+                health.health().getStatus().getCode(),
+                gauge("process.uptime"),
+                gauge("process.cpu.usage"),
+                sum("jvm.memory.used", "area", "heap"),
                 gauge("jvm.threads.live"));
     }
 
@@ -68,6 +75,11 @@ class DiagnosticsController {
         return gauges.isEmpty() ? null : gauges.stream().mapToDouble(gauge -> gauge.value()).sum();
     }
 
-    record Snapshot(Instant observedAt, String status, Double uptimeSeconds, Double cpuFraction,
-                    Double heapBytes, Double liveThreads) {}
+    record Snapshot(
+            Instant observedAt,
+            String status,
+            Double uptimeSeconds,
+            Double cpuFraction,
+            Double heapBytes,
+            Double liveThreads) {}
 }

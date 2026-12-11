@@ -40,7 +40,9 @@ test('retrieves exact chart conditions and both rat-hour intervals for weight se
   await expect(page.locator('tbody tr')).toContainText('34 chỉ')
 })
 
-test('scores an explicit weighted criterion and displays the corresponding contribution', async ({ page }) => {
+test('scores an explicit weighted criterion and displays the corresponding contribution', async ({
+  page,
+}) => {
   await page.goto('/danh-gia')
   await birth(page)
   await page.getByLabel('Cung hoặc địa chi').selectOption('b6')
@@ -80,13 +82,14 @@ test('saves, exports, copies and compares local natal snapshots', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(page.getByRole('button', { name: /^Xuất/ })).toHaveCount(0)
   await page.evaluate(() => {
-    window.print = () => { document.documentElement.dataset.printInvoked = 'yes' }
+    window.print = () => {
+      document.documentElement.dataset.printInvoked = 'yes'
+    }
   })
   await page.getByRole('button', { name: 'In PDF', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-print-invoked', 'yes')
   const pdf = await page.pdf({ format: 'A4', printBackground: true })
   expect(pdf.subarray(0, 5).toString()).toBe('%PDF-')
-
 })
 
 test('ranks only consenting local profiles and removes the shortlist on revocation', async ({ page }) => {
@@ -96,7 +99,7 @@ test('ranks only consenting local profiles and removes the shortlist on revocati
   await page.getByRole('button', { name: 'Lưu lá số' }).click()
   await page.goto('/ung-vien')
   await expect(page.getByText('0 hồ sơ có thể đối chiếu.')).toBeVisible()
-  page.once('dialog', dialog => dialog.accept())
+  page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Ghi nhận đồng ý' }).click()
   await page.getByLabel('Cung hoặc địa chi').selectOption('b6')
   await page.getByRole('combobox', { name: 'Tinh diệu', exact: true }).selectOption('Tử Vi')
