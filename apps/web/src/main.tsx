@@ -125,38 +125,33 @@ function App() {
   )
 }
 
+function applyAppearancePreference(preference: 'theme' | 'luminance', value: string) {
+  document.documentElement.dataset[preference] = value
+  try {
+    localStorage.setItem(`tuvi-${preference}`, value)
+  } catch {
+    /* Preference still applies for this page */
+  }
+}
+
 function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (locale: Language) => void }) {
   const t = useText()
   const { pathname } = useLocation()
   const account = useAccount().data
   const [colorTheme, setColorTheme] = useState(document.documentElement.dataset.theme ?? 'jade-gold')
   const [showMenu, setShowMenu] = useState(false)
-  const [isDarkMode, setIsDarkMode] = useState(() => {
-    try {
-      return localStorage.getItem('tuvi-luminance') === 'night'
-    } catch {
-      return false
-    }
-  })
+  const [isDarkMode, setIsDarkMode] = useState(document.documentElement.dataset.luminance === 'night')
 
-  useEffect(() => {
-    const luminance = isDarkMode ? 'night' : 'day'
-    document.documentElement.dataset.luminance = luminance
-    try {
-      localStorage.setItem('tuvi-luminance', luminance)
-    } catch {
-      /* Preference still applies */
-    }
-  }, [isDarkMode])
+  function toggleColorMode() {
+    const nextDarkMode = !isDarkMode
+    applyAppearancePreference('luminance', nextDarkMode ? 'night' : 'day')
+    setIsDarkMode(nextDarkMode)
+  }
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = colorTheme
-    try {
-      localStorage.setItem('tuvi-theme', colorTheme)
-    } catch {
-      /* Preference still applies */
-    }
-  }, [colorTheme])
+  function selectColorTheme(nextColorTheme: string) {
+    applyAppearancePreference('theme', nextColorTheme)
+    setColorTheme(nextColorTheme)
+  }
 
   const routeTitle =
     navigation.flatMap((group) => group.pages).find((page) => page.url === pathname)?.label ??
@@ -228,7 +223,7 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             lang="en"
             aria-label="Dark mode"
             aria-pressed={isDarkMode}
-            onClick={() => setIsDarkMode((enabled) => !enabled)}
+            onClick={toggleColorMode}
           >
             <Icon name={isDarkMode ? 'moon' : 'sun'} size={17} />
           </button>
@@ -236,7 +231,7 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             <Icon name="palette" size={17} />
             <select
               value={colorTheme}
-              onChange={(event) => setColorTheme(event.target.value)}
+              onChange={(event) => selectColorTheme(event.target.value)}
               aria-label={t('Giao diện')}
             >
               {themes.map(([id, label]) => (

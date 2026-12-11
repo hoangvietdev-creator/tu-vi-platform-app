@@ -81,6 +81,10 @@ test('switches themes without resetting an active form and restores the selected
   expect(lookupRequests).toHaveLength(0)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'antique-paper')
+  await page.getByRole('button', { name: 'Dark mode' }).click()
+  await page.reload()
+  await expect(page.locator('html')).toHaveAttribute('data-luminance', 'night')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'antique-paper')
   expect(await page.locator('body').evaluate((body) => body.scrollWidth)).toBeLessThanOrEqual(390)
 })
 
