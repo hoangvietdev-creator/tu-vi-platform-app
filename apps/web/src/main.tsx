@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router'
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -17,8 +17,10 @@ import { FortuneScreen } from './Fortune'
 import { BaziScreen, BoneWeightScreen } from './Calculations'
 import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
 import { ChatScreen } from './Chat'
-import { AccountScreen } from './Account'
-import { useAccount } from './account-api'
+import { AdminScreen, WalletScreen } from './Platform'
+import { EasternReference, EasternSystems } from './EasternSystems'
+import { AccountScreen, SignInScreen } from './Account'
+import { useAccount, usePreferences } from './account-api'
 import { HourInput, YearInput } from './DateFields'
 import { LanguageContext, languages, useText } from './language'
 import type { Language } from './language'
@@ -39,6 +41,7 @@ import './atelier.css'
 import './refinements.css'
 import './fonts/fonts.css'
 import './workspace-layout.css'
+import './release-layout.css'
 
 const themes = [
   ['jade-gold', 'Mộc'],
@@ -75,27 +78,28 @@ const navigation: { label: string; pages: NavPage[] }[] = [
     pages: [
       { label: 'Truy xuất', icon: 'search', url: '/truy-xuat-la-so' },
       { label: 'Tra cứu lịch', icon: 'clock', url: '/truy-xuat' },
-      { label: 'Tìm kiếm ứng viên', icon: 'person', url: '/ung-vien' },
-      { label: 'Ứng viên đã lưu', icon: 'stars', url: '/ung-vien-da-luu' },
-      { label: 'Lịch sử truy xuất', icon: 'clock', url: '/lich-su' },
-      { label: 'Lịch sử lá số', icon: 'clock', url: '/lich-su-la-so' },
-      { label: 'Tin nhắn ứng viên', icon: 'person', url: '/tin-nhan' },
+      { label: 'Tìm kiếm ứng viên', icon: 'directory', url: '/ung-vien' },
+      { label: 'Ứng viên đã lưu', icon: 'bookmark', url: '/ung-vien-da-luu' },
+      { label: 'Lịch sử truy xuất', icon: 'history', url: '/lich-su' },
+      { label: 'Lịch sử lá số', icon: 'scroll', url: '/lich-su-la-so' },
+      { label: 'Tin nhắn ứng viên', icon: 'message', url: '/tin-nhan' },
     ],
   },
   {
     label: 'TÍNH TOÁN',
     pages: [
-      { label: 'Bát Tự', icon: 'diamond', url: '/bat-tu' },
+      { label: 'Bát Tự', icon: 'pillars', url: '/bat-tu' },
       { label: 'Cân Xương', icon: 'scales', url: '/can-xuong' },
       { label: 'Sao lưu & vận hạn', icon: 'stars', url: '/van-han' },
-      { label: 'Đánh giá lá số', icon: 'diamond', url: '/danh-gia' },
-      { label: 'Tuổi làm nhà', icon: 'diamond', url: '/tuoi-lam-nha' },
+      { label: 'Đánh giá lá số', icon: 'radar', url: '/danh-gia' },
+      { label: 'Tuổi làm nhà', icon: 'house', url: '/tuoi-lam-nha' },
     ],
   },
   {
     label: 'TRI THỨC',
     pages: [
-      { label: 'Danh mục tinh diệu', icon: 'stars', url: '/tinh-dieu' },
+      { label: 'Danh mục tinh diệu', icon: 'constellation', url: '/tinh-dieu' },
+      { label: 'Thuật số phương Đông', icon: 'compass', url: '/thuat-so' },
       { label: 'Nguồn tham khảo', icon: 'book', url: '/nguon' },
     ],
   },
@@ -120,8 +124,44 @@ function App() {
   }, [locale])
   return (
     <LanguageContext.Provider value={locale}>
-      <WorkspaceShell locale={locale} setLocale={setLocale} />
+      <SessionRoutes locale={locale} setLocale={setLocale} />
     </LanguageContext.Provider>
+  )
+}
+
+function SessionRoutes({ locale, setLocale }: { locale: Language; setLocale: (locale: Language) => void }) {
+  const location = useLocation()
+  const account = useAccount()
+  if (account.isPending)
+    return (
+      <main className="auth-shell">
+        <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+      </main>
+    )
+  if (account.isError)
+    return (
+      <main className="auth-shell">
+        <p role="alert">Chưa kết nối được dịch vụ tài khoản.</p>
+        <button className="primary-button" onClick={() => void account.refetch()}>
+          Thử lại
+        </button>
+      </main>
+    )
+  if (location.pathname === '/dang-nhap') {
+    const mode = new URLSearchParams(location.search).get('mode')
+    return account.data && mode !== 'verify' && mode !== 'reset' ? (
+      <Navigate to="/" replace />
+    ) : (
+      <SignInScreen />
+    )
+  }
+  if (!account.data) {
+    return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />
+  }
+  return (
+    <WorkspaceProvider key={account.data.username} owner={account.data.username}>
+      <WorkspaceShell locale={locale} setLocale={setLocale} />
+    </WorkspaceProvider>
   )
 }
 
@@ -141,6 +181,8 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
   const [colorTheme, setColorTheme] = useState(document.documentElement.dataset.theme ?? 'jade-gold')
   const [showMenu, setShowMenu] = useState(false)
   const [isDarkMode, setIsDarkMode] = useState(document.documentElement.dataset.luminance === 'night')
+  const palette = useRef<HTMLDivElement>(null)
+  const paletteButton = useRef<HTMLButtonElement>(null)
 
   function toggleColorMode() {
     const nextDarkMode = !isDarkMode
@@ -155,8 +197,12 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
 
   const routeTitle =
     navigation.flatMap((group) => group.pages).find((page) => page.url === pathname)?.label ??
-    ({ '/tai-khoan': 'Tài khoản', '/xuat-du-lieu': 'In PDF' }[pathname] || 'TuVi Engine')
+    ({ '/tai-khoan': 'Tài khoản', '/xuat-du-lieu': 'In PDF', '/vi': 'Ví', '/quan-tri': 'Quản trị' }[
+      pathname
+    ] ||
+      'TuVi Engine')
   const accountName = account?.displayName || account?.username
+  const preferences = usePreferences(account?.username)
 
   function navItem(page: NavPage) {
     const label = (
@@ -200,7 +246,9 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
           ))}
           <div className="nav-group">
             <h2>{t('HỆ THỐNG')}</h2>
-            {navItem({ label: 'In PDF', icon: 'archive', url: '/xuat-du-lieu' })}
+            {navItem({ label: 'In PDF', icon: 'print', url: '/xuat-du-lieu' })}
+            {navItem({ label: 'Ví', icon: 'wallet', url: '/vi' })}
+            {preferences.data?.admin && navItem({ label: 'Quản trị', icon: 'shield', url: '/quan-tri' })}
           </div>
         </nav>
       </aside>
@@ -227,20 +275,39 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
           >
             <Icon name={isDarkMode ? 'moon' : 'sun'} size={17} />
           </button>
-          <label className="round-control compact-select" title={t('Giao diện')}>
+          <button
+            type="button"
+            className="round-control palette-trigger"
+            ref={paletteButton}
+            popoverTarget="theme-palette"
+            aria-label={t('Giao diện')}
+          >
             <Icon name="palette" size={17} />
-            <select
-              value={colorTheme}
-              onChange={(event) => selectColorTheme(event.target.value)}
-              aria-label={t('Giao diện')}
-            >
-              {themes.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {t(label)}
-                </option>
-              ))}
-            </select>
-          </label>
+          </button>
+          <div
+            className="theme-palette"
+            ref={palette}
+            popover="auto"
+            id="theme-palette"
+            role="group"
+            aria-label={t('Giao diện')}
+          >
+            <div className="palette-arc" aria-hidden="true" />
+            {themes.map(([id, label]) => (
+              <button
+                type="button"
+                key={id}
+                data-swatch={id}
+                aria-label={t(label)}
+                aria-pressed={id === colorTheme}
+                onClick={() => {
+                  selectColorTheme(id)
+                  palette.current?.hidePopover()
+                  paletteButton.current?.focus()
+                }}
+              />
+            ))}
+          </div>
           <label className="round-control compact-select" title={t('Ngôn ngữ')}>
             <Icon name="globe" size={17} />
             <select
@@ -258,7 +325,14 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
           {account ? (
             <NavLink className="account-link" to="/tai-khoan" aria-label={t('Tài khoản')}>
               <span className="avatar" aria-hidden="true">
-                {Array.from(accountName ?? '@')[0]?.toLocaleUpperCase(locale)}
+                {preferences.data?.hasAvatar ? (
+                  <img
+                    src={`/api/v1/chat/avatar/${account.username}?v=${preferences.dataUpdatedAt}`}
+                    alt=""
+                  />
+                ) : (
+                  Array.from(accountName ?? '@')[0]?.toLocaleUpperCase(locale)
+                )}
               </span>
               <span className="account-name">
                 <strong>{accountName}</strong>
@@ -292,11 +366,14 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             <Route path="/xuat-du-lieu" element={<ExportScreen />} />
             <Route path="/lich-su-la-so" element={<HistoryScreen chartsOnly key="chart-history" />} />
             <Route path="/tai-khoan" element={<AccountScreen />} />
+            <Route path="/vi" element={<WalletScreen />} />
+            <Route path="/quan-tri" element={<AdminScreen />} />
             <Route path="/tin-nhan" element={<ChatScreen />} />
             <Route path="/tuoi-lam-nha" element={<HouseAgeScreen />} />
             <Route path="/truy-xuat" element={<CalendarSearchScreen />} />
             <Route path="/tinh-dieu" element={<StarCatalog />} />
             <Route path="/nguon" element={<Sources />} />
+            <Route path="/thuat-so" element={<EasternSystems />} />
             <Route
               path="*"
               element={
@@ -592,10 +669,10 @@ function StarCatalog() {
 
 function Sources() {
   return (
-    <>
+    <div className="reference-layout">
       <div className="page-heading">
         <div>
-          <h1>Nguồn tham khảo</h1>
+          <h2>Lịch pháp Việt Nam</h2>
           <p>Phạm vi hỗ trợ và cơ sở đối chiếu dữ liệu lịch.</p>
         </div>
       </div>
@@ -646,7 +723,8 @@ function Sources() {
         </p>
       </section>
       <ReferenceTables />
-    </>
+      <EasternReference />
+    </div>
   )
 }
 
@@ -656,9 +734,7 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <BrowserRouter>
     <QueryClientProvider client={queryClient}>
-      <WorkspaceProvider>
-        <App />
-      </WorkspaceProvider>
+      <App />
     </QueryClientProvider>
   </BrowserRouter>,
 )

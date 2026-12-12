@@ -149,7 +149,7 @@ export function AnnualResults({
 }
 
 export function HouseAgeScreen() {
-  const [selection, setSelection] = useState<{ birth: number; year: number }>()
+  const [selection, setSelection] = useState<{ birth: number; year: number; horizon: number }>()
   const [error, setError] = useState('')
   return (
     <>
@@ -165,7 +165,7 @@ export function HouseAgeScreen() {
             return
           }
           setError('')
-          setSelection({ birth, year })
+          setSelection({ birth, year, horizon: Number(data.get('horizon')) })
         }}
       >
         <div className="search-fields">
@@ -175,7 +175,17 @@ export function HouseAgeScreen() {
           </label>
           <label>
             Năm dự kiến
-            <YearInput name="year" defaultValue={currentVietnamYear()} />
+            <YearInput name="year" defaultValue={currentVietnamYear()} max={2199} />
+          </label>
+          <label>
+            Số năm sau{' '}
+            <select name="horizon" defaultValue={10}>
+              {[10, 20, 30, 40, 50].map((years) => (
+                <option key={years} value={years}>
+                  {years} năm
+                </option>
+              ))}
+            </select>
           </label>
         </div>
         <button className="primary-button" type="submit">
@@ -207,7 +217,7 @@ export function HouseAgeScreen() {
                 </tr>
               </thead>
               <tbody>
-                {Array.from({ length: Math.min(5, maxAnnualYear - selection.year + 1) }, (_, index) => {
+                {Array.from({ length: selection.horizon + 1 }, (_, index) => {
                   const year = selection.year + index
                   const row = houseAge(selection.birth, year)
                   return (
@@ -341,6 +351,8 @@ export function ReferenceTables() {
           được tính từ can ngày và địa chi giờ. Kết quả ghi can chi của từng trụ, âm dương can, hành can/chi,
           Tàng Can và Thập Thần theo can ngày.
         </p>
+      </section>
+      <section className="panel search-panel search-results silk-panel">
         <h2>Đánh giá cấu hình lá số</h2>
         <p>
           Sáu trục lần lượt dùng Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu và Phúc Đức. Chính tinh có độ

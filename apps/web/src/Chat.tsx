@@ -2,9 +2,19 @@ import { useText } from './language'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import { useQueryClient } from '@tanstack/react-query'
-import { AccountAuth } from './Account'
-import { accountKey, getChat, postChat, useAccount, usernamePattern, validUsername } from './account-api'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { NavLink } from 'react-router'
+import { Icon } from './icons'
+import type { Contact } from './account-api'
+import {
+  accountKey,
+  getChat,
+  postChat,
+  useAccount,
+  usePreferences,
+  usernamePattern,
+  validUsername,
+} from './account-api'
 
 interface Message {
   id: number
@@ -13,6 +23,33 @@ interface Message {
   body: string
   sentAt: string
   revoked: boolean
+  clientId: string | null
+}
+
+interface Conversation extends Contact {
+  body: string
+  sentAt: string
+  revoked: boolean
+  outgoing: boolean
+}
+
+interface ContactDetails extends Contact {
+  facebook: string | null
+  zalo: string | null
+  phone: string | null
+  canMessage: boolean
+}
+
+function ContactAvatar({ contact }: { contact: Contact }) {
+  return (
+    <span className="avatar" aria-hidden="true">
+      {contact.hasAvatar ? (
+        <img src={`/api/v1/chat/avatar/${contact.username}`} alt="" />
+      ) : (
+        (contact.displayName || contact.username).slice(0, 1).toUpperCase()
+      )}
+    </span>
+  )
 }
 
 function mergeMessages(current: Message[], additions: Message[]) {
@@ -32,12 +69,27 @@ export function ChatScreen() {
   const cache = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [online, setOnline] = useState(false)
-  const [contacts, setContacts] = useState<string[]>([])
+  const [filter, setFilter] = useState('')
+  const preferences = usePreferences(me)
+  const contactsKey = ['conversations', me]
+  const contacts = useQuery({
+    queryKey: contactsKey,
+    enabled: Boolean(me),
+    queryFn: ({ signal }) => getChat<Conversation[]>('conversations', { signal }),
+  })
+  const contact = useQuery({
+    queryKey: ['chat-contact', me, peer],
+    enabled: Boolean(me && peer && me !== peer && validUsername(peer)),
+    queryFn: ({ signal }) => getChat<ContactDetails>('contact/' + encodeURIComponent(peer), { signal }),
+    refetchInterval: 15_000,
+  })
+  const canSend = Boolean(preferences.data?.contactable && contact.data?.canMessage)
   const [messages, setMessages] = useState<Message[]>([])
   const [older, setOlder] = useState(false)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
-  const pending = useRef<{ peer: string; text: string; timer: number } | null>(null)
+  const pending = useRef<{ peer: string; text: string; clientId: string; timer: number } | null>(null)
+  const retry = useRef<{ peer: string; text: string; clientId: string } | null>(null)
   const [error, setError] = useState('')
   const socket = useRef<WebSocket>(null)
   const thread = useRef<HTMLDivElement>(null)
@@ -67,11 +119,7 @@ export function ChatScreen() {
             if (!controller.signal.aborted) setError(error.message)
           })
       }
-      void getChat<string[]>('contacts', { signal: controller.signal })
-        .then((incoming) => setContacts((current) => [...new Set([...current, ...incoming])].slice(0, 40)))
-        .catch((error) => {
-          if (!controller.signal.aborted) setError(error.message)
-        })
+      void cache.invalidateQueries({ queryKey: ['conversations', me] })
     }
     function connect() {
       const url = new URL('/api/v1/chat/socket', window.location.href)
@@ -97,14 +145,15 @@ export function ChatScreen() {
         if (
           message.sender === me &&
           pending.current?.peer === partner &&
-          pending.current.text === message.body
+          pending.current.clientId === message.clientId
         ) {
           clearTimeout(pending.current.timer)
           pending.current = null
+          retry.current = null
           setSending(false)
           setDraft((text) => (text.trim() === message.body ? '' : text))
         }
-        setContacts((items) => [partner, ...items.filter((item) => item !== partner)].slice(0, 40))
+        void cache.invalidateQueries({ queryKey: ['conversations', me] })
       }
       connection.onclose = (event) => {
         if (controller.signal.aborted) return
@@ -122,6 +171,10 @@ export function ChatScreen() {
     return () => {
       controller.abort()
       clearTimeout(timer)
+      clearTimeout(pending.current?.timer)
+      pending.current = null
+      setSending(false)
+      setDraft('')
       socket.current = null
       connection.close()
       setOnline(false)
@@ -165,68 +218,96 @@ export function ChatScreen() {
       )}
       {account.isPending ? (
         <p role="status">Đang kiểm tra phiên đăng nhập…</p>
-      ) : !me ? (
-        <AccountAuth />
-      ) : (
-        <section className="panel search-panel silk-panel">
-          <div className="chat-top">
-            <strong>@{me}</strong>
-            <span role="status">{online ? t('Đã kết nối') : 'Đang kết nối…'}</span>
-            <button
-              className="secondary-button"
-              type="button"
-              onClick={async () => {
-                setError('')
-                try {
-                  await postChat('logout')
-                  clearTimeout(pending.current?.timer)
-                  pending.current = null
-                  cache.setQueryData(accountKey, null)
-                  setContacts([])
-                  setDraft('')
-                  setSending(false)
-                } catch (failure) {
-                  setError(failure instanceof Error ? failure.message : 'Chưa đăng xuất được.')
-                }
-              }}
-            >
-              {t('Đăng xuất')}
-            </button>
-          </div>
+      ) : !me ? null : (
+        <section className="panel chat-surface">
           <div className="chat-layout">
             <aside className="chat-contacts">
-              <form onSubmit={openContact}>
+              <label className="chat-list-search">
+                <Icon name="search" size={15} />
+                <input
+                  aria-label="Tìm cuộc trò chuyện"
+                  type="search"
+                  placeholder="Tìm cuộc trò chuyện…"
+                  value={filter}
+                  onChange={(event) => setFilter(event.target.value)}
+                />
+              </label>
+              <div className="chat-contact-list" aria-label="Trò chuyện gần đây">
+                {contacts.data
+                  ?.filter((item) =>
+                    (item.username + ' ' + (item.displayName ?? ''))
+                      .toLocaleLowerCase()
+                      .includes(filter.toLocaleLowerCase()),
+                  )
+                  .map((item) => (
+                    <button
+                      type="button"
+                      key={item.username}
+                      aria-pressed={item.username === peer}
+                      onClick={() => {
+                        setError('')
+                        setParams({ voi: item.username })
+                      }}
+                    >
+                      <ContactAvatar contact={item} />
+                      <span>
+                        <strong>{item.displayName || '@' + item.username}</strong>
+                        <small>
+                          {item.outgoing && 'Bạn: '}
+                          {item.revoked ? 'Đã thu hồi tin nhắn' : item.body}
+                        </small>
+                      </span>
+                      <time>
+                        {new Date(item.sentAt).toLocaleDateString('vi-VN', {
+                          day: '2-digit',
+                          month: '2-digit',
+                        })}
+                      </time>
+                    </button>
+                  ))}
+              </div>
+              {contacts.error && (
+                <p className="error" role="alert">
+                  {contacts.error.message}
+                </p>
+              )}
+              <form className="chat-open" onSubmit={openContact}>
                 <label>
                   {t('Nhắn cho tài khoản')}
                   <input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required />
                 </label>
-                <button type="submit" className="primary-button">
+                <button type="submit" className="secondary-button">
                   {t('Mở cuộc trò chuyện')}
                 </button>
               </form>
-              {contacts.length > 0 && (
-                <div className="chat-contact-list" aria-label="Trò chuyện gần đây">
-                  {contacts.map((name) => (
-                    <button
-                      type="button"
-                      className="secondary-button"
-                      key={name}
-                      aria-pressed={name === peer}
-                      onClick={() => {
-                        setError('')
-                        setParams({ voi: name })
-                      }}
-                    >
-                      @{name}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <NavLink className="chat-directory-link" to="/ung-vien">
+                Tìm hồ sơ cho phép liên hệ
+              </NavLink>
             </aside>
             <div className="chat-conversation">
               {peer && peer !== me && validUsername(peer) ? (
                 <>
-                  <h2>Trò chuyện với @{peer}</h2>
+                  <header className="chat-header">
+                    <ContactAvatar
+                      contact={contact.data ?? { username: peer, displayName: null, hasAvatar: false }}
+                    />
+                    <div>
+                      <h2>{contact.data?.displayName || `Trò chuyện với @${peer}`}</h2>
+                      <small>@{peer}</small>
+                      <div className="chat-links">
+                        {contact.data?.phone && (
+                          <a href={'tel:' + contact.data.phone}>{contact.data.phone}</a>
+                        )}
+                        {contact.data?.zalo && <span>Zalo {contact.data.zalo}</span>}
+                        {contact.data?.facebook && (
+                          <a href={contact.data.facebook} rel="noreferrer" target="_blank">
+                            Facebook
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <small role="status">{online ? t('Đã kết nối') : 'Đang kết nối…'}</small>
+                  </header>
                   {older && (
                     <button
                       className="secondary-button"
@@ -272,21 +353,31 @@ export function ChatScreen() {
                     ))}
                   </div>
                   <form
-                    className="chat-top"
+                    className="chat-compose"
                     onSubmit={(event) => {
                       event.preventDefault()
                       const text = draft.trim()
-                      if (!text || pending.current || socket.current?.readyState !== WebSocket.OPEN) return
+                      if (
+                        !canSend ||
+                        !text ||
+                        pending.current ||
+                        socket.current?.readyState !== WebSocket.OPEN
+                      )
+                        return
+                      if (retry.current?.peer !== peer || retry.current.text !== text) {
+                        retry.current = { peer, text, clientId: crypto.randomUUID() }
+                      }
                       pending.current = {
-                        peer,
-                        text,
+                        ...retry.current,
                         timer: window.setTimeout(() => {
                           pending.current = null
                           setSending(false)
                           setError('Chưa nhận được xác nhận gửi. Kiểm tra cuộc trò chuyện trước khi gửi lại.')
                         }, 7000),
                       }
-                      socket.current.send(JSON.stringify({ to: peer, text }))
+                      socket.current.send(
+                        JSON.stringify({ to: peer, text, clientId: retry.current.clientId }),
+                      )
                       setSending(true)
                       setError('')
                     }}
@@ -307,10 +398,21 @@ export function ChatScreen() {
                         }}
                       />
                     </label>
-                    <button type="submit" className="primary-button" disabled={!online || sending}>
+                    <button
+                      type="submit"
+                      className="primary-button"
+                      disabled={!online || sending || !canSend}
+                    >
                       {sending ? 'Đang gửi…' : t('Gửi')}
                     </button>
                   </form>
+                  {!canSend && (
+                    <p className="chat-compose-notice">
+                      {!preferences.data?.contactable
+                        ? 'Bật cho phép liên hệ trong tài khoản để gửi tin nhắn.'
+                        : 'Tài khoản này hiện chưa cho phép nhận tin nhắn.'}
+                    </p>
+                  )}
                 </>
               ) : (
                 <p className="chat-placeholder">Chọn cuộc trò chuyện hoặc nhập tên tài khoản để bắt đầu.</p>

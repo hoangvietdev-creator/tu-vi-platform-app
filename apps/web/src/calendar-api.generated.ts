@@ -298,6 +298,14 @@ export interface components {
             stars: string[];
             lifeStages: string[];
             searchScope: string;
+            /** @description For each major star, the branches for Tử Vi at indexes 0–11. */
+            majorLayouts?: {
+                [key: string]: number[];
+            };
+            /** @description Each value is a 12-character string giving dignity by branch. A dot denotes unspecified dignity. */
+            majorDignities?: {
+                [key: string]: string;
+            };
         };
         /** @enum {string} */
         Gender: "MALE" | "FEMALE";
@@ -382,6 +390,8 @@ export interface components {
             conditions: components["schemas"]["ChartCondition"][];
             /** @description Partition of condition indexes. ALL combines groups with AND and alternatives within each group with OR. ANY combines groups with OR and requires every condition within each group. */
             groups?: number[][] | null;
+            /** @description Condition indexes applied with AND before evaluating optional groups. */
+            required?: number[] | null;
             /** @description Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present. */
             weight?: {
                 min?: number | null;

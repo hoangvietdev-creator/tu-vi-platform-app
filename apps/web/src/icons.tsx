@@ -1,6 +1,19 @@
 import type { ReactNode } from 'react'
 
 const icons: Record<string, ReactNode> = {
+  wallet: <path d="M3 6h15a2 2 0 0 1 2 2v12H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6a2 2 0 0 0 0 4h6m-5-2h.01" />,
+  shield: <path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6l8-3Zm-3 9 2 2 4-4" />,
+  print: <path d="M7 8V3h10v5M7 17H4V8h16v9h-3m-10-4h10v8H7Zm1-2h.01" />,
+  directory: <path d="M5 4h14v16H5zM3 8h4m-4 8h4m4-4a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm-1 5c1-2 5-2 6 0" />,
+  bookmark: <path d="M6 4h12v16l-6-4-6 4V4Zm4 5h4m-2-2v4" />,
+  history: <path d="M4 11a8 8 0 1 1 2 6M4 6v5h5m3-4v5l3 1" />,
+  scroll: <path d="M7 4h12a2 2 0 0 1 2 2v2h-5v9a3 3 0 1 1-6 0v-2H4V6a2 2 0 0 1 3-2Zm2 5h5m-5 3h5" />,
+  message: <path d="M4 5h16v12H9l-5 4V5Zm4 5h8m-8 3h5" />,
+  pillars: <path d="M4 4h3v16H4zm6 3h3v13h-3zm6-2h4v15h-4z" />,
+  radar: <path d="m12 3 8 4v9l-8 5-8-5V7Zm0 4 5 3-2 5-3 3-4-4 1-4Z" />,
+  house: <path d="m3 11 9-8 9 8m-2-1v11H5V10m5 11v-6h4v6" />,
+  constellation: <path d="m6 5 6 4 6-3-2 10-7 3-3-14Zm0 0h.01m6 4h.01m6-3h.01m-2 10h.01m-7 3h.01" />,
+  compass: <path d="m14 14 3-7-7 3-3 7 7-3ZM12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Z" />,
   chart: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="1" />

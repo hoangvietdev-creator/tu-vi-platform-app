@@ -38,15 +38,45 @@ See the [implementation matrix](docs/DEMO_IMPLEMENTATION_MATRIX.md), [source rec
 
 Choose **Code → Codespaces → Create codespace**. The workspace builds the Java and React applications and starts Compose on port 3000. Open **Ports → TuVi Engine 5.0** when setup completes. The port stays private by default.
 
-Candidate messages require the Compose storage profile and PostgreSQL. Chat accounts are separate from the synthetic chart profiles. The synthetic profiles are loaded from **Tìm kiếm ứng viên → Nạp 8 hồ sơ mẫu**. To try two-way chat, register two distinct accounts in separate browser profiles and open a conversation using the other account's username.
+The public entry page is `/dang-nhap`. Use the Compose storage profile for registration,
+account data, wallet orders and chat. Two accounts can message each other after both
+enable contact in **Tài khoản**. Consent to publish birth details for matching is separate.
+Profiles, charts and search history saved in the browser use a separate storage scope
+for each account. Previously saved anonymous browser entries are retained under their original keys.
 
 The installation targets an 8 GB development machine. The running Compose services set memory ceilings of 128 MiB for Nginx, 768 MiB each for Java and MongoDB, and 384 MiB for PostgreSQL. Build tools and Docker use additional memory. The in-process WebSocket fan-out is for a single application instance.
 
+## Account delivery and operations
+
+Use TLS on the public domain and set `TUVI_COOKIE_SECURE=true` for production.
+Set `TUVI_MAIL_ENABLED=true`, `TUVI_MAIL_HOST`, `TUVI_MAIL_PORT`,
+`TUVI_MAIL_USERNAME`, `TUVI_MAIL_PASSWORD`, `TUVI_MAIL_FROM` and
+`TUVI_PUBLIC_ORIGIN=https://your-domain` to send email using authenticated STARTTLS.
+Users verify a recovery address through **Tài khoản** using their current password.
+Reset links expire after 30 minutes, are stored only as digests, and revoke earlier
+sessions after a successful reset. Set secrets only in a private deployment environment.
+
+The operator grants admin privileges via PostgreSQL after verifying the exact account
+that will be used. Under a trusted operator session, set `platform_admin = true` for
+that account in the `chat_account` table. The application protects admin endpoints
+independently of menu visibility. Testering remains separately authenticated.
+
+Wallet orders represent manual bank transfers and cash. Creating a deposit does not
+change available funds. A different admin confirms a receipt after checking settlement.
+A withdrawal reserves the amount when requested and releases it if rejected.
+Transaction IDs and receipt references are deduplicated in PostgreSQL. The app has no
+card capture page, digital-wallet gateway, or automated payout integration. The admin
+knowledge base stores sourced articles and versions; no remote model is provisioned.
+
 ## Optional Google, Apple and Facebook login
 
-The local username/password flow runs with Docker Compose. Social sign-in uses
-an HTTPS OpenID Connect broker, such as a Keycloak realm with configured
-identity providers. Set the following in the deployment's private environment.
+For Google directly, set `TUVI_GOOGLE_CLIENT_ID`, `TUVI_GOOGLE_CLIENT_SECRET`,
+`TUVI_COOKIE_SECURE=true` and `TUVI_GOOGLE_CALLBACK_URL` to your public HTTPS
+origin followed by `/api/v1/chat/oauth/callback/google`. Register that exact callback
+with the Google OAuth client. The Google button is available once configured.
+
+Apple and Facebook can use an HTTPS OpenID Connect broker, such as Keycloak.
+Set the following in the deployment's private environment.
 
 - `TUVI_OIDC_ENABLED=true`
 - `TUVI_OIDC_ISSUER` is the realm's exact HTTPS issuer address.
@@ -59,4 +89,4 @@ identity providers. Set the following in the deployment's private environment.
 The app uses authorization code, PKCE and the verified issuer/subject identity.
 An external account is never linked to a local password account by email.
 The broker supplies its Apple, Google and Facebook production redirect URIs.
-Social provider buttons appear after the server has an enabled broker.
+Broker provider buttons appear after the server has an enabled broker.

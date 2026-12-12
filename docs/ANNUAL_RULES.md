@@ -22,7 +22,7 @@ policies retain their own supported date range.
 - **House age.** Tam Tai uses the three consecutive years assigned to each
   three-way branch group. Kim Lâu uses the remainders 1, 3, 6 and 8 when dividing
   nominal age by nine. Hoang Ốc advances through six palaces from the decade
-  base plus the units digit. See the [Hoang Ốc explanation](https://lichngaytot.com/phong-thuy/han-hoang-oc-la-gi-284-217857.html)
+  base plus the units digit. The house tool can evaluate the selected year and up to 50 following lunar year labels without computing future Tết dates. See the [Hoang Ốc explanation](https://lichngaytot.com/phong-thuy/han-hoang-oc-la-gi-284-217857.html)
   and [2022 comparison](https://lichngaytot.com/tu-vi/han-tam-tai-kim-lau-hoang-oc-2022-304-212954.html).
 
 The six-axis chart is a custom presentation of the recorded major-star dignity
@@ -30,3 +30,18 @@ in Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu and Phúc Đức. 
 dignities on an ordinal scale from 2 (Hãm) to 10 (Miếu). Axes without a rated
 major star are omitted from the average and marked in the legend. They are separate from the existing
 user-defined weighted score and do not assert outcomes.
+
+
+## Eastern systems reference tools
+
+The 85-entry directory points to active tools when available and displays the
+remaining study entries with their Hán names. `TuVi eastern-reference@1` covers
+Hà Đồ, Lạc Thư and 24 Sơn, with these check points.
+
+- [Hệ Từ Thượng](https://ctext.org/book-of-changes/xi-ci-i) is an early
+  textual attribution to the River and Luo diagrams. The display uses the
+  common five pairing convention and the [Lo Shu square](https://en.wikipedia.org/wiki/Lo_Shu_Square),
+  with south at the top and row values 4–9–2, 3–5–7 and 8–1–6.
+- The [compass tool](https://en.wikipedia.org/wiki/Feng_shui) uses north as
+  the center of Tý and increments by 15 degrees clockwise. Boundary fixtures
+  are 352.5° → Tý and 7.5° → Quý.

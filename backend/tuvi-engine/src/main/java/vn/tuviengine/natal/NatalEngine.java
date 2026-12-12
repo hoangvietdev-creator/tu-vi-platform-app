@@ -162,6 +162,14 @@ public final class NatalEngine {
         return name != null && lifeStages().contains(name);
     }
 
+    public static java.util.Map<String, List<Integer>> majorLayouts() {
+        return NatalStars.majorLayouts();
+    }
+
+    public static java.util.Map<String, String> majorDignities() {
+        return NatalStars.majorDignities();
+    }
+
     public static List<String> starNames() {
         return NatalStars.starNames();
     }

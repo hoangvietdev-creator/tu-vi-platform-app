@@ -33,6 +33,8 @@ export function useAccount() {
     queryKey: accountKey,
     queryFn: async ({ signal }) => (await getChat<Profile | undefined>('session', { signal })) ?? null,
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 45_000,
   })
 }
 export async function postChat<T = void>(route: string, body?: URLSearchParams | object) {
@@ -45,4 +47,28 @@ export async function postChat<T = void>(route: string, body?: URLSearchParams |
     },
     body: body instanceof URLSearchParams ? body : body ? JSON.stringify(body) : undefined,
   })
+}
+
+export interface AccountPreferences {
+  recoveryEmail: string | null
+  facebook: string | null
+  zalo: string | null
+  phone: string | null
+  contactable: boolean
+  hasAvatar: boolean
+  admin: boolean
+}
+
+export function usePreferences(owner?: string) {
+  return useQuery({
+    queryKey: ['account-preferences', owner],
+    enabled: Boolean(owner),
+    queryFn: ({ signal }) => getChat<AccountPreferences>('preferences', { signal }),
+  })
+}
+
+export interface Contact {
+  username: string
+  displayName: string | null
+  hasAvatar: boolean
 }

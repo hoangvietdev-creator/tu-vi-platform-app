@@ -47,7 +47,9 @@ class NatalController {
                 NatalEngine.PALACE_NAMES,
                 NatalEngine.starNames(),
                 NatalEngine.lifeStages(),
-                NatalAnalysis.SEARCH_SCOPE);
+                NatalAnalysis.SEARCH_SCOPE,
+                NatalEngine.majorLayouts(),
+                NatalEngine.majorDignities());
     }
 
     @PostMapping("/natal")
@@ -136,7 +138,8 @@ class NatalController {
                         after,
                         limit,
                         input.leapPolicy(),
-                        input.groups()));
+                        input.groups(),
+                        input.required()));
     }
 
     @PostMapping("/score")
@@ -193,7 +196,8 @@ class NatalController {
             NatalAnalysis.Cursor after,
             Integer limit,
             NatalEngine.LeapPolicy leapPolicy,
-            List<List<Integer>> groups) {}
+            List<List<Integer>> groups,
+            List<Integer> required) {}
 
     record FortuneView(NatalEngine.Result natal, FortuneEngine.Result fortune) {}
 
@@ -208,5 +212,7 @@ class NatalController {
             List<String> palaces,
             List<String> stars,
             List<String> lifeStages,
-            String searchScope) {}
+            String searchScope,
+            java.util.Map<String, List<Integer>> majorLayouts,
+            java.util.Map<String, String> majorDignities) {}
 }

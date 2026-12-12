@@ -148,6 +148,8 @@ export function Chart({
   highlight = [],
   pickBranch,
   branchContent,
+  branchHeader,
+  searchBoundaries,
   centerContent,
 }: {
   result?: LookupResult
@@ -159,6 +161,8 @@ export function Chart({
   highlight?: number[]
   pickBranch?: (branch: number) => void
   branchContent?: (branch: number) => ReactNode
+  branchHeader?: (branch: number) => ReactNode
+  searchBoundaries?: { firstBranch: number; names: string[] }[]
   centerContent?: ReactNode
 }) {
   const t = useText()
@@ -219,6 +223,7 @@ export function Chart({
                         {branches[index]}
                       </strong>
                     )}
+                    {branchHeader?.(index)}
                     {palace && (
                       <strong>
                         {palaceNames[palace.palaceIndex]}
@@ -361,6 +366,13 @@ export function Chart({
                 centerContent
               )}
             </div>
+            {searchBoundaries?.map(({ firstBranch, names }) => (
+              <BorderLabel
+                key={firstBranch}
+                pair={{ firstBranch, secondBranch: (firstBranch + 1) % 12 }}
+                names={names}
+              />
+            ))}
             {chart && (
               <>
                 <BorderLabel pair={chart.tuan} names={sameDivider ? ['Tuần', 'Triệt'] : ['Tuần']} />

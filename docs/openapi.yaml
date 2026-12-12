@@ -394,6 +394,18 @@ components:
         stars: { type: array, items: { type: string } }
         lifeStages: { type: array, items: { type: string } }
         searchScope: { type: string }
+        majorLayouts:
+          type: object
+          description: For each major star, the branches for Tử Vi at indexes 0–11.
+          additionalProperties:
+            type: array
+            minItems: 12
+            maxItems: 12
+            items: { type: integer, minimum: 0, maximum: 11 }
+        majorDignities:
+          type: object
+          description: Each value is a 12-character string giving dignity by branch. A dot denotes unspecified dignity.
+          additionalProperties: { type: string }
     Gender:
       type: string
       enum: [MALE, FEMALE]
@@ -492,16 +504,22 @@ components:
         gender: { enum: [MALE, FEMALE, null] }
         mode: { enum: [ALL, ANY] }
         leapPolicy: { $ref: '#/components/schemas/LeapPolicy' }
-        conditions: { type: array, maxItems: 12, items: { $ref: '#/components/schemas/ChartCondition' } }
+        conditions: { type: array, maxItems: 48, items: { $ref: '#/components/schemas/ChartCondition' } }
         groups:
           type: [array, 'null']
           description: Partition of condition indexes. ALL combines groups with AND and alternatives within each group with OR. ANY combines groups with OR and requires every condition within each group.
-          maxItems: 12
+          maxItems: 48
           items:
             type: array
             minItems: 1
-            maxItems: 12
-            items: { type: integer, minimum: 0, maximum: 11 }
+            maxItems: 48
+            items: { type: integer, minimum: 0, maximum: 47 }
+        required:
+          type: [array, 'null']
+          description: Condition indexes applied with AND before evaluating optional groups.
+          maxItems: 48
+          uniqueItems: true
+          items: { type: integer, minimum: 0, maximum: 47 }
         weight:
           description: Optional Cân Xương filter in chỉ. At least one bound or accepted value is required when present.
           type: [object, 'null']

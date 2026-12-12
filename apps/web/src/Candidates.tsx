@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getChat, useAccount } from './account-api'
-import type { Profile } from './account-api'
+import type { Contact, Profile } from './account-api'
 import type { FormEvent } from 'react'
 import { NavLink } from 'react-router'
 import { branches, dateLabel } from './api'
@@ -117,6 +117,13 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
     enabled: Boolean(account) && !shortlist,
     queryFn: ({ signal }) =>
       getChat<Profile[]>('directory?name=' + encodeURIComponent(directorySearch), { signal }),
+    staleTime: 0,
+  })
+  const contactDirectory = useQuery({
+    queryKey: ['contact-directory', account?.username, directorySearch],
+    enabled: Boolean(account) && !shortlist,
+    queryFn: ({ signal }) =>
+      getChat<Contact[]>('contact-directory?name=' + encodeURIComponent(directorySearch), { signal }),
     staleTime: 0,
   })
   const participants = charts.filter(
@@ -250,7 +257,10 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
                 onSubmit={(event) => {
                   event.preventDefault()
                   setDirectorySearch(search.trim())
-                  if (directorySearch === search.trim()) void directory.refetch()
+                  if (directorySearch === search.trim()) {
+                    void directory.refetch()
+                    void contactDirectory.refetch()
+                  }
                 }}
               >
                 <label>
@@ -269,43 +279,27 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
             ) : (
               <NavLink to="/tai-khoan">Đăng nhập để tìm hồ sơ đã đồng ý tra cứu</NavLink>
             )}
-            {directory.error && (
+            {contactDirectory.error && (
               <p className="error" role="alert">
-                {directory.error.message}
+                {contactDirectory.error.message}
               </p>
             )}
-            {directory.data?.length === 0 && <p>Chưa tìm thấy tài khoản cho phép tra cứu.</p>}
-            {directory.data?.map((user) => (
+            {contactDirectory.data?.length === 0 && <p>Chưa tìm thấy tài khoản cho phép liên hệ.</p>}
+            {contactDirectory.data?.map((user) => (
               <article className="candidate-row" key={user.username}>
+                {user.hasAvatar && (
+                  <img className="avatar" alt="" src={`/api/v1/chat/avatar/${user.username}`} />
+                )}
                 <div>
                   <strong>{user.displayName || '@' + user.username}</strong>
                   <small>@{user.username}</small>
                 </div>
-                {user.birthDate && user.birthTime && user.birthGender && (
-                  <NavLink
-                    className="secondary-button"
-                    to="/"
-                    state={{
-                      name: user.displayName || user.username,
-                      open: true,
-                      birth: {
-                        date: user.birthDate,
-                        time: user.birthTime.slice(0, 5),
-                        gender: user.birthGender,
-                      },
-                    }}
-                  >
-                    Lập lá số
-                  </NavLink>
-                )}
-                {user.username !== account?.username && (
-                  <NavLink className="secondary-button" to={`/tin-nhan?voi=${user.username}`}>
-                    Nhắn tin
-                  </NavLink>
-                )}
+                <NavLink className="secondary-button" to={`/tin-nhan?voi=${user.username}`}>
+                  Nhắn tin
+                </NavLink>
               </article>
             ))}
-            <h2>Hồ sơ trong kho</h2>
+            <h2>Lá số riêng để đối chiếu</h2>
             <label className="catalog-search">
               Tìm tên ứng viên
               <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />

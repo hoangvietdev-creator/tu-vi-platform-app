@@ -74,6 +74,39 @@ class NatalAnalysisTest {
     }
 
     @Test
+    void requiresMandatoryCutBeforeAllowingEitherPalaceGroup() {
+        var date = LocalDate.of(2025, 1, 29);
+        var ty = new Condition(0, null, Kind.PALACE, "Mệnh", null, false);
+        var suu = new Condition(1, null, Kind.PALACE, "Mệnh", null, false);
+        var groups = List.of(List.of(0), List.of(1), List.of(2));
+        for (int trietBranch : List.of(6, 0)) {
+            var cutoff = new Condition(trietBranch, null, Kind.TRIET, null, null, false);
+            var result =
+                    analysis.search(
+                            new Query(
+                                    date,
+                                    date,
+                                    null,
+                                    null,
+                                    Mode.ANY,
+                                    List.of(ty, suu, cutoff),
+                                    null,
+                                    null,
+                                    25,
+                                    null,
+                                    groups,
+                                    List.of(2)));
+            if (trietBranch == 6) {
+                assertThat(result.matches())
+                        .extracting(match -> match.cursor().hourBranch())
+                        .containsExactly(1, 1, 2, 2);
+            } else {
+                assertThat(result.matches()).isEmpty();
+            }
+        }
+    }
+
+    @Test
     void matchesAgainstDirectFullChartsWithAndOrNegationAndAuxiliaryFallback() {
         var from = LocalDate.of(2025, 1, 29);
         var through = from.plusDays(3);

@@ -4,11 +4,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
@@ -24,50 +24,86 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 @Configuration(proxyBeanMethods = false)
 @Profile("storage")
-@ConditionalOnProperty(name = "TUVI_OIDC_ENABLED", havingValue = "true")
 class SocialLogin {
     private static final String START = "/api/v1/chat/oauth/start";
     private static final String CALLBACK = "/api/v1/chat/oauth/callback";
     private static final String CLIENT = "tuvi";
     private final List<String> providers;
-    private final ClientRegistration registration;
+    private final List<ClientRegistration> registrations = new ArrayList<>();
+    private final boolean directGoogle;
+    private final AccountState accounts;
     private final CandidateChat candidates;
 
     SocialLogin(
             CandidateChat candidates,
-            @Value("${TUVI_OIDC_ISSUER}") String issuer,
-            @Value("${TUVI_OIDC_CLIENT_ID}") String clientId,
-            @Value("${TUVI_OIDC_CLIENT_SECRET}") String clientSecret,
-            @Value("${TUVI_OIDC_CALLBACK_URL}") String callback,
-            @Value("${TUVI_OIDC_PROVIDERS:google,apple,facebook}") String providers) {
+            AccountState accounts,
+            @Value("${TUVI_OIDC_ENABLED:false}") boolean broker,
+            @Value("${TUVI_OIDC_ISSUER:}") String issuer,
+            @Value("${TUVI_OIDC_CLIENT_ID:}") String clientId,
+            @Value("${TUVI_OIDC_CLIENT_SECRET:}") String clientSecret,
+            @Value("${TUVI_OIDC_CALLBACK_URL:}") String callback,
+            @Value("${TUVI_OIDC_PROVIDERS:google,apple,facebook}") String providerNames,
+            @Value("${TUVI_GOOGLE_CLIENT_ID:}") String googleId,
+            @Value("${TUVI_GOOGLE_CLIENT_SECRET:}") String googleSecret,
+            @Value("${TUVI_GOOGLE_CALLBACK_URL:}") String googleCallback,
+            @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookies) {
         this.candidates = candidates;
-        this.providers =
-                Arrays.stream(providers.split(","))
-                        .map(String::strip)
-                        .filter(List.of("google", "apple", "facebook")::contains)
-                        .distinct()
-                        .toList();
-        validateHttps(issuer);
+        this.accounts = accounts;
+        directGoogle = !googleId.isBlank();
+        if ((broker || directGoogle) && !secureCookies) {
+            throw new IllegalArgumentException("OIDC requires secure HTTPS session cookies");
+        }
+        var names = new ArrayList<String>();
+        if (broker) {
+            names.addAll(
+                    Arrays.stream(providerNames.split(","))
+                            .map(String::strip)
+                            .filter(List.of("google", "apple", "facebook")::contains)
+                            .distinct()
+                            .toList());
+            validateHttps(issuer);
+            validateCallback(callback, CLIENT, clientId, clientSecret);
+            if (names.isEmpty())
+                throw new IllegalArgumentException("Set at least one OIDC broker provider");
+            registrations.add(
+                    ClientRegistrations.fromIssuerLocation(issuer)
+                            .registrationId(CLIENT)
+                            .clientId(clientId)
+                            .clientSecret(clientSecret)
+                            .redirectUri(callback)
+                            .scope("openid", "profile")
+                            .build());
+        }
+        if (directGoogle) {
+            validateCallback(googleCallback, "google", googleId, googleSecret);
+            registrations.add(
+                    CommonOAuth2Provider.GOOGLE
+                            .getBuilder("google")
+                            .clientId(googleId)
+                            .clientSecret(googleSecret)
+                            .redirectUri(googleCallback)
+                            .issuerUri("https://accounts.google.com")
+                            .scope("openid", "profile")
+                            .build());
+            if (!names.contains("google")) names.add("google");
+        }
+        providers = List.copyOf(names);
+    }
+
+    private static void validateCallback(
+            String callback, String registration, String id, String secret) {
         validateHttps(callback);
-        if (!URI.create(callback).getPath().equals(CALLBACK + "/" + CLIENT)
-                || clientId.isBlank()
-                || clientSecret.isBlank()
-                || this.providers.isEmpty()) {
+        if (!URI.create(callback).getPath().equals(CALLBACK + "/" + registration)
+                || id.isBlank()
+                || secret.isBlank()) {
             throw new IllegalArgumentException("Invalid TuVi OIDC client configuration");
         }
-        registration =
-                ClientRegistrations.fromIssuerLocation(issuer)
-                        .registrationId(CLIENT)
-                        .clientId(clientId)
-                        .clientSecret(clientSecret)
-                        .redirectUri(callback)
-                        .scope("openid", "profile")
-                        .build();
     }
 
     private static void validateHttps(String value) {
@@ -115,8 +151,31 @@ class SocialLogin {
     }
 
     void configure(HttpSecurity http) throws Exception {
-        var clients = new InMemoryClientRegistrationRepository(registration);
-        var resolver = resolver(clients, providers);
+        if (registrations.isEmpty()) return;
+        var clients = new InMemoryClientRegistrationRepository(registrations);
+        var brokerResolver = resolver(clients, providers);
+        var googleResolver = new DefaultOAuth2AuthorizationRequestResolver(clients, START);
+        googleResolver.setAuthorizationRequestCustomizer(
+                OAuth2AuthorizationRequestCustomizers.withPkce());
+        OAuth2AuthorizationRequestResolver resolver =
+                new OAuth2AuthorizationRequestResolver() {
+                    @Override
+                    public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                        if (!request.getServletPath().equals(START + "/" + CLIENT)) return null;
+                        return resolve(request, CLIENT);
+                    }
+
+                    @Override
+                    public OAuth2AuthorizationRequest resolve(
+                            HttpServletRequest request, String id) {
+                        if (directGoogle && "google".equals(request.getParameter("via"))) {
+                            return googleResolver.resolve(request, "google");
+                        }
+                        return clients.findByRegistrationId(CLIENT) == null
+                                ? null
+                                : brokerResolver.resolve(request, id);
+                    }
+                };
         var tokens = new HttpSessionOAuth2AuthorizedClientRepository();
         var contexts = new HttpSessionSecurityContextRepository();
         http.oauth2Login(
@@ -130,8 +189,19 @@ class SocialLogin {
                                 .redirectionEndpoint(endpoint -> endpoint.baseUri(CALLBACK + "/*"))
                                 .successHandler(
                                         (request, response, authentication) -> {
-                                            tokens.removeAuthorizedClient(
-                                                    CLIENT, authentication, request, response);
+                                            if (authentication
+                                                    instanceof
+                                                    org.springframework.security.oauth2.client
+                                                                    .authentication
+                                                                    .OAuth2AuthenticationToken
+                                                            oauthToken) {
+                                                tokens.removeAuthorizedClient(
+                                                        oauthToken
+                                                                .getAuthorizedClientRegistrationId(),
+                                                        authentication,
+                                                        request,
+                                                        response);
+                                            }
                                             if (!(authentication.getPrincipal()
                                                     instanceof OidcUser user)) {
                                                 response.setStatus(
@@ -143,6 +213,12 @@ class SocialLogin {
                                                             user.getIssuer().toString(),
                                                             user.getSubject(),
                                                             user.getFullName());
+                                            if (!accounts.start(username, request.getSession())) {
+                                                SecurityContextHolder.clearContext();
+                                                request.getSession().invalidate();
+                                                response.sendRedirect("/dang-nhap?login=failed");
+                                                return;
+                                            }
                                             var context =
                                                     SecurityContextHolder.createEmptyContext();
                                             context.setAuthentication(
@@ -155,10 +231,10 @@ class SocialLogin {
                                                                                     "CHAT_USER")));
                                             SecurityContextHolder.setContext(context);
                                             contexts.saveContext(context, request, response);
-                                            response.sendRedirect("/tai-khoan");
+                                            response.sendRedirect("/");
                                         })
                                 .failureHandler(
                                         (request, response, failure) ->
-                                                response.sendRedirect("/tai-khoan?login=failed")));
+                                                response.sendRedirect("/dang-nhap?login=failed")));
     }
 }

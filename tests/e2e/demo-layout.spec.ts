@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './session'
 
 test('keeps the chart positions, reduces motion and moves the page title to the compact bar', async ({
   page,
@@ -59,7 +59,7 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
     const toolbar = page.locator('.appearance-bar')
     const modeToggle = toolbar.getByRole('button', { name: 'Dark mode' })
     await expect(modeToggle).toHaveText('')
-    await expect(toolbar.locator('h1 + button + label select')).toHaveAccessibleName('Giao diện')
+    await expect(toolbar.locator('h1 + button + button')).toHaveAccessibleName('Giao diện')
     const titlePosition = await toolbar.getByRole('heading').boundingBox()
     const togglePosition = await modeToggle.boundingBox()
     expect(togglePosition!.x).toBeGreaterThan(titlePosition!.x)
@@ -76,8 +76,8 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
     expect(geometry.crop).toBeLessThanOrEqual(1)
     expect(geometry.outside).toBeLessThanOrEqual(width)
   }
-  const theme = page.locator('.appearance-bar').getByLabel('Giao diện')
-  await theme.selectOption('porcelain-blue')
+  await page.getByRole('button', { name: 'Giao diện' }).click()
+  await page.getByRole('button', { name: 'Thủy', exact: true }).click()
   await expect(area.locator('.chart-ornament')).toHaveAttribute('data-natal-phase', 'earth')
   const modeToggle = page.getByRole('button', { name: 'Dark mode' })
   await expect(modeToggle).toHaveAttribute('aria-pressed', 'false')
@@ -113,8 +113,8 @@ test('aligns four real calculation results in the comparison workspace', async (
     }),
   )
   await page.addInitScript(
-    (records) => localStorage.setItem('tuvi.local-charts.v1', JSON.stringify(records)),
-    charts,
+    ({ records, owner }) => localStorage.setItem('tuvi.local-charts.v1:' + owner, JSON.stringify(records)),
+    { records: charts, owner: process.env.TUVI_E2E_USERNAME },
   )
   await page.goto('/so-sanh')
   for (const choice of await page.getByRole('checkbox').all()) await choice.check()

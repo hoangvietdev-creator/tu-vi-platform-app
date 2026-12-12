@@ -111,11 +111,11 @@ interface Workspace {
 
 const WorkspaceContext = createContext<Workspace | null>(null)
 
-export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const charts = useCollection<SavedChart>(chartKey)
-  const chartHistory = useCollection<ChartVisit>(chartHistoryKey)
-  const history = useCollection<SavedSearch>(searchKey)
-  const natalHistory = useCollection<SavedNatalSearch>(chartSearchKey)
+export function WorkspaceProvider({ children, owner }: { children: ReactNode; owner: string }) {
+  const charts = useCollection<SavedChart>(chartKey + ':' + owner)
+  const chartHistory = useCollection<ChartVisit>(chartHistoryKey + ':' + owner)
+  const history = useCollection<SavedSearch>(searchKey + ':' + owner)
+  const natalHistory = useCollection<SavedNatalSearch>(chartSearchKey + ':' + owner)
 
   function saveChart(value: ChartData, existingId?: string) {
     const { birth, chart, ruleVersion } = value
@@ -525,10 +525,6 @@ export function ExportScreen() {
   const chart = charts.find((entry) => entry.id === id)
   return (
     <>
-      <div className="page-heading">
-        <h1>In PDF lá số</h1>
-        <p>Trong hộp thoại in, chọn Lưu dưới dạng PDF.</p>
-      </div>
       <section className="panel search-panel">
         <label>
           Lá số

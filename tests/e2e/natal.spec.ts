@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './session'
 import type { Page } from '@playwright/test'
 
 async function birth(page: Page, date = '2025-01-29', time = '08:30') {
@@ -25,8 +25,9 @@ test('retrieves exact chart conditions and both rat-hour intervals for weight se
   await page.goto('/truy-xuat-la-so')
   await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
-  await page.getByRole('button', { name: 'Ngọ', exact: true }).click()
-  await page.getByLabel('Loại điều kiện').selectOption('TRIET')
+  await page.getByRole('button', { name: 'Chọn Tuần hoặc Triệt tại Ngọ' }).click()
+  await page.getByRole('checkbox', { name: 'Triệt' }).check()
+  await page.getByRole('button', { name: 'Đóng chỉnh sửa' }).click()
   await page.getByRole('button', { name: 'Truy xuất lá số' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(24)
   await page.getByLabel('Loại truy xuất').selectOption('BONE')
@@ -152,16 +153,15 @@ test('replays chart search history and selects a branch from the grid', async ({
   await page.goto('/truy-xuat-la-so')
   await page.getByLabel('Từ ngày', { exact: true }).fill('2025-01-29')
   await page.getByLabel('Đến ngày').fill('2025-01-29')
-  await page.getByRole('button', { name: 'Ngọ', exact: true }).click()
-  await page.getByLabel('Loại điều kiện').selectOption('TRIET')
-  await expect(page.getByRole('heading', { name: 'Địa chi Ngọ' })).toBeVisible()
+  await page.getByRole('button', { name: 'Chọn Tuần hoặc Triệt tại Ngọ' }).click()
+  await page.getByRole('checkbox', { name: 'Triệt' }).check()
+  await page.getByRole('button', { name: 'Đóng chỉnh sửa' }).click()
   await page.getByRole('button', { name: 'Truy xuất lá số' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(24)
   await page.getByRole('button', { name: 'Lưu truy vấn' }).click()
   await page.getByRole('link', { name: 'Lịch sử truy xuất' }).click()
   await page.getByRole('link', { name: 'Mở lại lá số' }).click()
   await expect(page.getByLabel('Từ ngày', { exact: true })).toHaveValue('2025-01-29')
-  await expect(page.getByRole('heading', { name: 'Địa chi Ngọ' })).toBeVisible()
-  await expect(page.getByLabel('Loại điều kiện')).toHaveValue('TRIET')
+  await expect(page.locator('.border-label')).toContainText('Triệt')
   await expect(page.locator('tbody tr')).toHaveCount(24)
 })

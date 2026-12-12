@@ -217,6 +217,28 @@ final class NatalStars {
         return stars.positions.stream().map(List::copyOf).toList();
     }
 
+    static Map<String, List<Integer>> majorLayouts() {
+        Map<String, List<Integer>> layouts = new java.util.LinkedHashMap<>();
+        for (int index = 0; index < MAJOR.length; index++) {
+            final int star = index;
+            layouts.put(
+                    MAJOR[index],
+                    java.util.stream.IntStream.range(0, 12)
+                            .map(ziWei -> majorBranch(ziWei, star))
+                            .boxed()
+                            .toList());
+        }
+        return java.util.Collections.unmodifiableMap(layouts);
+    }
+
+    static Map<String, String> majorDignities() {
+        Map<String, String> values = new java.util.LinkedHashMap<>();
+        for (int index = 0; index < MAJOR.length; index++) {
+            values.put(MAJOR[index], MAJOR_DIGNITY[index]);
+        }
+        return java.util.Collections.unmodifiableMap(values);
+    }
+
     static int majorIndex(String name) {
         for (int i = 0; i < MAJOR.length; i++) {
             if (MAJOR[i].equals(name)) return i;

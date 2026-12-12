@@ -44,11 +44,13 @@ class CandidateChat {
             HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY;
     private final JdbcClient db;
     private final ObjectMapper json;
+    private final AccountState accounts;
     private final Map<Session, Connection> connections = new ConcurrentHashMap<>();
 
-    CandidateChat(JdbcClient db, ObjectMapper json) {
+    CandidateChat(JdbcClient db, ObjectMapper json, AccountState accounts) {
         this.db = db;
         this.json = json;
+        this.accounts = accounts;
     }
 
     @Bean
@@ -95,7 +97,7 @@ class CandidateChat {
 
     String password(String username) {
         return db.sql(
-                        "select password_hash from chat_account where username = :name and password_hash is not null")
+                        "select password_hash from chat_account where username = :name and enabled and password_hash is not null")
                 .param("name", username)
                 .query(String.class)
                 .optional()
@@ -127,7 +129,7 @@ class CandidateChat {
         return db.sql(
                         """
                 select * from (
-                    select id, sender, recipient, body, sent_at, revoked from chat_message
+                    select id, sender, recipient, body, sent_at, revoked, client_id from chat_message
                     where id < :before and ((sender = :self and recipient = :peer)
                         or (sender = :peer and recipient = :self))
                     order by id desc limit 50
@@ -154,33 +156,70 @@ class CandidateChat {
                 .list();
     }
 
+    List<Conversation> conversations(String self) {
+        return db.sql(
+                        """
+                select recent.peer as username, account.display_name, account.avatar is not null and account.enabled as has_avatar,
+                    recent.body, recent.revoked, recent.sent_at, recent.outgoing
+                from (
+                    select distinct on (peer) peer, id, body, revoked, sent_at, outgoing
+                    from (
+                        select sender as peer, id, body, revoked, sent_at, false as outgoing
+                        from chat_message where recipient = :self
+                        union all
+                        select recipient as peer, id, body, revoked, sent_at, true as outgoing
+                        from chat_message where sender = :self
+                    ) messages order by peer, id desc
+                ) recent join chat_account account on account.username = recent.peer
+                order by recent.id desc limit 40
+                """)
+                .param("self", self)
+                .query(Conversation.class)
+                .list();
+    }
+
     private Message send(String self, Packet packet) {
         String peer = packet.to();
         String body = packet.text() == null ? "" : packet.text().strip();
-        if (peer == null
-                || !ChatController.validUsername(peer)
+        if (!ChatController.validUsername(peer)
                 || self.equals(peer)
+                || packet.clientId() == null
                 || body.isBlank()
                 || body.length() > 1000) {
-            throw new IllegalArgumentException(
-                    "Chọn người nhận khác tài khoản của bạn và nhập 1–1.000 ký tự.");
+            throw new IllegalArgumentException("Chọn người nhận và nhập 1–1.000 ký tự.");
         }
-        boolean exists =
-                db.sql("select exists (select 1 from chat_account where username = :name)")
-                        .param("name", peer)
-                        .query(Boolean.class)
-                        .single();
-        if (!exists) throw new IllegalArgumentException("Không tìm thấy tài khoản nhận.");
+        var stored =
+                db.sql(
+                                """
+                insert into chat_message (sender, recipient, body, client_id)
+                select :self, username, :body, :key from chat_account
+                where enabled and username = :peer and contact_at is not null
+                    and exists (select 1 from chat_account where username = :self and enabled and contact_at is not null)
+                on conflict (sender, client_id) where client_id is not null do nothing
+                returning id, sender, recipient, body, sent_at, revoked, client_id
+                """)
+                        .param("self", self)
+                        .param("peer", peer)
+                        .param("body", body)
+                        .param("key", packet.clientId())
+                        .query(Message.class)
+                        .optional();
+        if (stored.isPresent()) return stored.get();
         return db.sql(
                         """
-                insert into chat_message (sender, recipient, body) values (:self, :peer, :body)
-                returning id, sender, recipient, body, sent_at, revoked
+                select id, sender, recipient, body, sent_at, revoked, client_id from chat_message
+                where sender = :self and recipient = :peer and client_id = :key
                 """)
                 .param("self", self)
                 .param("peer", peer)
-                .param("body", body)
+                .param("key", packet.clientId())
                 .query(Message.class)
-                .single();
+                .optional()
+                .filter(message -> message.revoked() || message.body().equals(body))
+                .orElseThrow(
+                        () ->
+                                new IllegalArgumentException(
+                                        "Tài khoản nhận chưa cho phép liên hệ hoặc yêu cầu đã được sử dụng."));
     }
 
     ProfileView profile(String user) {
@@ -232,14 +271,15 @@ class CandidateChat {
                 .single();
     }
 
-    List<ProfileView> directory(String name) {
+    List<ProfileView> directory(String self, String name) {
         return db.sql(
                         """
                 select username, display_name, birth_date, birth_time, birth_gender, consent_at from chat_account
-                where consent_at is not null and (strpos(lower(username), lower(:term)) > 0
+                where enabled and username <> :self and consent_at is not null and (strpos(lower(username), lower(:term)) > 0
                     or strpos(lower(coalesce(display_name, '')), lower(:term)) > 0)
                 order by username limit 30
                 """)
+                .param("self", self)
                 .param("term", name)
                 .query(ProfileView.class)
                 .list();
@@ -251,7 +291,7 @@ class CandidateChat {
                                 """
                 update chat_message set body = '', revoked = true
                 where id = :id and sender = :user and not revoked
-                returning id, sender, recipient, body, sent_at, revoked
+                returning id, sender, recipient, body, sent_at, revoked, client_id
                 """)
                         .param("id", id)
                         .param("user", user)
@@ -302,12 +342,13 @@ class CandidateChat {
         }
     }
 
-    private record Connection(String username, HttpSession http) {
+    private record Connection(String username, HttpSession http, AccountState accounts) {
         boolean active() {
             try {
                 return http.getAttribute(SESSION_KEY) instanceof SecurityContext context
                         && context.getAuthentication() != null
-                        && username.equals(context.getAuthentication().getName());
+                        && username.equals(context.getAuthentication().getName())
+                        && accounts.current(username, http);
             } catch (IllegalStateException revoked) {
                 return false;
             }
@@ -320,7 +361,8 @@ class CandidateChat {
             String recipient,
             String body,
             Timestamp sentAt,
-            boolean revoked) {}
+            boolean revoked,
+            UUID clientId) {}
 
     record ProfileView(
             String username,
@@ -330,7 +372,16 @@ class CandidateChat {
             String birthGender,
             Timestamp consentAt) {}
 
-    record Packet(String to, String text) {}
+    record Conversation(
+            String username,
+            String displayName,
+            boolean hasAvatar,
+            String body,
+            boolean revoked,
+            Timestamp sentAt,
+            boolean outgoing) {}
+
+    record Packet(String to, String text, UUID clientId) {}
 
     public class ChatSocket extends Endpoint {
         private long lastMessage;
@@ -343,7 +394,7 @@ class CandidateChat {
                 close(socket, CloseReason.CloseCodes.VIOLATED_POLICY);
                 return;
             }
-            var connection = new Connection(socket.getUserPrincipal().getName(), http);
+            var connection = new Connection(socket.getUserPrincipal().getName(), http, accounts);
             if (!connection.active()) {
                 close(socket, CloseReason.CloseCodes.VIOLATED_POLICY);
                 return;

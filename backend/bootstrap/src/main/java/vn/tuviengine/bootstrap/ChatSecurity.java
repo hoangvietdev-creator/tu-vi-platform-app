@@ -24,10 +24,17 @@ import java.net.URI;
 @Configuration(proxyBeanMethods = false)
 @Profile("storage")
 class ChatSecurity {
+    private static final String[] APP_APIS = {
+        "/api/v1/calendar/**", "/api/v1/charts/**", "/api/v1/bazi", "/api/v1/bone-weight/**",
+    };
+
     @Order(1)
     @Bean
     SecurityFilterChain chatAccess(
-            HttpSecurity http, CandidateChat candidates, ObjectProvider<SocialLogin> social)
+            HttpSecurity http,
+            CandidateChat candidates,
+            AccountState accounts,
+            ObjectProvider<SocialLogin> social)
             throws Exception {
         var authentication =
                 new DaoAuthenticationProvider(
@@ -46,7 +53,17 @@ class ChatSecurity {
         authentication.setPasswordEncoder(CandidateChat.PASSWORDS);
         var configured = social.getIfAvailable();
         if (configured != null) configured.configure(http);
-        return http.securityMatcher("/api/v1/chat/**")
+        return http.securityMatcher(
+                        request -> {
+                            var path = request.getServletPath();
+                            return path.startsWith("/api/v1/chat/")
+                                    || path.startsWith("/api/v1/calendar/")
+                                    || path.startsWith("/api/v1/charts/")
+                                    || path.equals("/api/v1/bazi")
+                                    || path.equals("/api/v1/bone-weight")
+                                    || path.startsWith("/api/v1/bone-weight/");
+                        })
+                .csrf(csrf -> csrf.ignoringRequestMatchers(APP_APIS))
                 .authenticationProvider(authentication)
                 .authorizeHttpRequests(
                         access ->
@@ -56,6 +73,7 @@ class ChatSecurity {
                                                 "/api/v1/chat/login",
                                                 "/api/v1/chat/session",
                                                 "/api/v1/chat/providers",
+                                                "/api/v1/chat/recovery/**",
                                                 "/api/v1/chat/oauth/start/**",
                                                 "/api/v1/chat/oauth/callback/**")
                                         .permitAll()
@@ -68,7 +86,16 @@ class ChatSecurity {
                 .formLogin(
                         login ->
                                 login.loginProcessingUrl("/api/v1/chat/login")
-                                        .successHandler((req, res, auth) -> res.setStatus(204))
+                                        .successHandler(
+                                                (req, res, auth) -> {
+                                                    if (accounts.start(
+                                                            auth.getName(), req.getSession())) {
+                                                        res.setStatus(204);
+                                                    } else {
+                                                        req.getSession().invalidate();
+                                                        res.setStatus(401);
+                                                    }
+                                                })
                                         .failureHandler((req, res, e) -> res.setStatus(401)))
                 .logout(
                         logout ->
@@ -77,7 +104,36 @@ class ChatSecurity {
                                                 (req, res, auth) -> res.setStatus(204)))
                 .requestCache(cache -> cache.disable())
                 .addFilterBefore(new SocketOrigin(), AuthorizationFilter.class)
+                .addFilterBefore(new CurrentSession(accounts), AuthorizationFilter.class)
                 .build();
+    }
+
+    private static final class CurrentSession extends OncePerRequestFilter {
+        private final AccountState accounts;
+
+        private CurrentSession(AccountState accounts) {
+            this.accounts = accounts;
+        }
+
+        @Override
+        protected void doFilterInternal(
+                HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+                throws ServletException, IOException {
+            var session = request.getSession(false);
+            var user = request.getUserPrincipal();
+            if (user != null && !accounts.current(user.getName(), session)) {
+                if (session != null) session.invalidate();
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                if ("/api/v1/chat/session".equals(request.getServletPath())) {
+                    response.setHeader("Cache-Control", "no-store");
+                    response.setStatus(204);
+                } else {
+                    response.setStatus(401);
+                }
+                return;
+            }
+            chain.doFilter(request, response);
+        }
     }
 
     private static final class SocketOrigin extends OncePerRequestFilter {

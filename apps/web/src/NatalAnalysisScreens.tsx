@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink, useLocation } from 'react-router'
 import { branches, dateLabel, firstDate, intervalLabel, lastDate, lunarLabel } from './api'
 import { starGroups } from './catalog'
-import { Chart } from './Chart'
+import { SheetSearchEditor, restoreSheet } from './SheetSearchEditor'
 import { NatalRadar } from './NatalInsights'
 import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { useWorkspace } from './workspace'
@@ -275,26 +275,13 @@ export function ChartSearchScreen() {
         ? 'BONE'
         : 'CHART',
   )
-  const [rows, setRows] = useState<
-    { id: number; branch: number | null; initial: Condition; group?: number }[]
-  >(
-    () =>
-      restored?.conditions.map((initial, id) => ({
-        id,
-        branch: initial.branch,
-        initial,
-        group: restored.groups?.findIndex((group) => group.includes(id)),
-      })) ?? [],
-  )
-  const nextId = useRef(rows.length)
-  const [activeBranch, setActiveBranch] = useState<number | null>(restored?.conditions[0]?.branch ?? null)
+  const [rows, setRows] = useState(() => restoreSheet(restored))
   const [matchMode, setMatchMode] = useState<'ALL' | 'ANY'>(restored?.mode ?? 'ALL')
   const [filters, setFilters] = useState<ChartQuery | undefined>(restored)
   const [cursors, setCursors] = useState<(Cursor | null)[]>([null])
   const [active, setActive] = useState(Boolean(restored))
   const queryClient = useQueryClient()
   const [feedback, setFeedback] = useState('')
-  const [preview, setPreview] = useState<Condition[]>(restored?.conditions ?? [])
   const searchKey = ['chart-search', filters, cursors.at(-1)]
   const request = useQuery({
     queryKey: searchKey,
@@ -303,78 +290,23 @@ export function ChartSearchScreen() {
       chartRequest<ChartPage>('search', { ...filters, after: cursors.at(-1), limit: 25 }, signal),
   })
 
-  function addBranch(branch: number) {
-    if (rows.length >= 12) return
-    const id = nextId.current++
-    setRows((items) => [
-      ...items,
-      {
-        id,
-        branch,
-        initial: { branch, palaceIndex: null, kind: 'STAR', value: null, dignity: null, negate: false },
-      },
-    ])
-  }
-
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     const hour = String(data.get('hour'))
     const gender = String(data.get('gender'))
-    const conditionGroups = new Map<string, number[]>()
-    const conditions =
-      searchType === 'BONE'
-        ? []
-        : rows.map((row, index) => {
-            const field = String(data.get(`group-${row.id}`) ?? '')
-            const key = field || 'single-' + index
-            conditionGroups.set(key, [...(conditionGroups.get(key) ?? []), index])
-            return readCondition(data, row.id)
-          })
-    if (
-      conditions.some(
-        (condition) => (condition.kind === 'STAR' || condition.kind === 'PALACE') && !condition.value,
-      )
-    ) {
-      const missing =
-        rows[
-          conditions.findIndex(
-            (condition) => (condition.kind === 'STAR' || condition.kind === 'PALACE') && !condition.value,
-          )
-        ]!
-      setActiveBranch(missing.branch)
-      setFeedback('Chọn tinh diệu cho điều kiện còn trống.')
+    const used = searchType === 'BONE' ? [] : rows
+    const conditions = used.map((row) => row.condition)
+    const grouped = new Map<string, number[]>()
+    const required: number[] = []
+    used.forEach((row, index) => {
+      grouped.set(row.group, [...(grouped.get(row.group) ?? []), index])
+      if (row.required) required.push(index)
+    })
+    if (conditions.length > 48) {
+      setFeedback('Giới hạn 48 điều kiện. Hãy bỏ bớt điều kiện trước khi truy xuất.')
       return
     }
-    const occupied = new Map<string, number>()
-    const branchPalaces = new Map<number, string>()
-    for (const condition of conditions) {
-      if (
-        condition.negate ||
-        condition.branch == null ||
-        !condition.value ||
-        !['STAR', 'PALACE'].includes(condition.kind)
-      )
-        continue
-      if (condition.kind === 'PALACE') {
-        const priorPalace = branchPalaces.get(condition.branch)
-        if (priorPalace && priorPalace !== condition.value) {
-          setFeedback(`Mỗi địa chi chỉ có một tên cung. Kiểm tra lại cung ${branches[condition.branch]}.`)
-          setActiveBranch(condition.branch)
-          return
-        }
-        branchPalaces.set(condition.branch, condition.value)
-      }
-      const key = condition.kind + ':' + condition.value
-      const previously = occupied.get(key)
-      if (previously !== undefined && previously !== condition.branch) {
-        setFeedback(`${condition.value} đã được chọn tại ${branches[previously]}.`)
-        setActiveBranch(condition.branch)
-        return
-      }
-      occupied.set(key, condition.branch)
-    }
-    const groups = [...conditionGroups.values()]
     const next: ChartQuery = {
       from: String(data.get('from')),
       through: String(data.get('through')),
@@ -383,7 +315,8 @@ export function ChartSearchScreen() {
       mode: matchMode,
       leapPolicy: readLeapPolicy(data),
       conditions,
-      ...(groups.some((group) => group.length > 1) && { groups }),
+      ...(matchMode === 'ANY' && { groups: [...grouped.values()] }),
+      ...(required.length > 0 && { required }),
       weight:
         searchType === 'CHART'
           ? null
@@ -413,14 +346,7 @@ export function ChartSearchScreen() {
         </p>
       )}
       {rules.data && (
-        <form
-          className="panel search-panel"
-          onSubmit={submit}
-          onChange={(event) => {
-            const data = new FormData(event.currentTarget)
-            setPreview(rows.map((row) => readCondition(data, row.id)))
-          }}
-        >
+        <form className="panel search-panel" onSubmit={submit}>
           <div className="search-fields">
             <label>
               Từ ngày
@@ -485,8 +411,8 @@ export function ChartSearchScreen() {
                   value={matchMode}
                   onChange={(event) => setMatchMode(event.target.value === 'ANY' ? 'ANY' : 'ALL')}
                 >
-                  <option value="ALL">Đủ tất cả nhóm</option>
-                  <option value="ANY">Ít nhất một nhóm</option>
+                  <option value="ALL">Khớp toàn bộ điều kiện</option>
+                  <option value="ANY">Khớp ít nhất một nhóm và các cung bắt buộc</option>
                 </select>
               </label>
             )}
@@ -527,113 +453,7 @@ export function ChartSearchScreen() {
             </fieldset>
           )}
           {searchType !== 'BONE' && (
-            <>
-              <Chart
-                pickBranch={(branch) => {
-                  setActiveBranch(branch)
-                  if (!rows.some((row) => row.branch === branch)) addBranch(branch)
-                }}
-                highlight={activeBranch === null ? [] : [activeBranch]}
-                branchContent={(branch) => {
-                  const selections = preview.filter(
-                    (test) =>
-                      test.branch === branch &&
-                      (test.value || ['TUAN', 'TRIET', 'BODY', 'EMPTY_MAJOR'].includes(test.kind)),
-                  )
-                  return (
-                    <ul className="branch-selections">
-                      {selections.map((item, index) => (
-                        <li key={index}>
-                          {item.negate && '¬ '}
-                          {item.value || kinds.find(([kind]) => kind === item.kind)?.[1]}
-                          {item.dignity && ` (${item.dignity})`}
-                        </li>
-                      ))}
-                    </ul>
-                  )
-                }}
-                centerContent={
-                  <div className="branch-editor">
-                    {rows.some((row) => row.branch === null) && (
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        onClick={() => setActiveBranch(null)}
-                      >
-                        Điều kiện theo tên cung
-                      </button>
-                    )}
-                    {activeBranch !== null ? (
-                      <h2>Địa chi {branches[activeBranch]}</h2>
-                    ) : (
-                      <p>Chọn một địa chi trên lá số.</p>
-                    )}
-                    {rows.length > 0 && (
-                      <small>
-                        {matchMode === 'ALL'
-                          ? 'Cùng nhóm: chọn một trong các điều kiện. Khác nhóm: phải khớp tất cả nhóm.'
-                          : 'Cùng nhóm: phải khớp toàn bộ điều kiện. Khác nhóm: chỉ cần khớp một nhóm.'}
-                      </small>
-                    )}
-                    {rows.map((row) => (
-                      <div key={row.id} hidden={row.branch !== activeBranch} className="branch-condition">
-                        <ConditionFields
-                          rules={rules.data!}
-                          index={row.id}
-                          initial={row.initial}
-                          fixedBranch={row.branch ?? undefined}
-                          blocked={preview
-                            .filter(
-                              (test) =>
-                                test.branch !== row.branch &&
-                                !test.negate &&
-                                (test.kind === 'STAR' || test.kind === 'PALACE'),
-                            )
-                            .flatMap((test) => test.value ?? [])}
-                        />
-                        <div className="chart-actions">
-                          <label>
-                            Nhóm logic
-                            <select
-                              name={`group-${row.id}`}
-                              defaultValue={row.group === undefined || row.group < 0 ? '' : row.group}
-                            >
-                              <option value="">Điều kiện riêng</option>
-                              {newRows(12).map((id) => (
-                                <option key={id} value={id}>
-                                  Nhóm {id + 1}
-                                </option>
-                              ))}
-                            </select>
-                          </label>
-                          <button
-                            className="secondary-button"
-                            type="button"
-                            onClick={() => {
-                              const index = rows.findIndex((item) => item.id === row.id)
-                              setRows((items) => items.filter((item) => item.id !== row.id))
-                              setPreview((items) => items.filter((_, i) => i !== index))
-                            }}
-                          >
-                            Bỏ điều kiện
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                    {activeBranch !== null && (
-                      <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={rows.length >= 12}
-                        onClick={() => addBranch(activeBranch)}
-                      >
-                        Thêm điều kiện tại {branches[activeBranch]}
-                      </button>
-                    )}
-                  </div>
-                }
-              />
-            </>
+            <SheetSearchEditor rules={rules.data} rows={rows} onChange={setRows} mode={matchMode} />
           )}
           <div className="chart-actions">
             <button
@@ -826,13 +646,6 @@ export function ScoringScreen() {
 
   return (
     <>
-      <div className="page-heading">
-        <h1>Đánh giá lá số</h1>
-        <p>
-          Điểm 1–10 theo tiêu chí và trọng số bạn nhập. Đây là điểm tùy chỉnh, không phải điểm vận mệnh hay dự
-          báo.
-        </p>
-      </div>
       {rules.isError && (
         <p className="error" role="alert">
           {rules.error.message}

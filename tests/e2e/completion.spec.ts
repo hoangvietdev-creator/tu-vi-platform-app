@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './session'
 import { readFile } from 'node:fs/promises'
 
 test('streams the complete calendar search from the active filters', async ({ page }) => {
@@ -45,6 +45,7 @@ test('runs protected server verification and persists an engineer schedule', asy
   expect(password).toBeTruthy()
   const context = await browser.newContext({
     baseURL,
+    storageState: { cookies: [], origins: [] },
     httpCredentials: { username: 'engineer', password: password! },
   })
   try {

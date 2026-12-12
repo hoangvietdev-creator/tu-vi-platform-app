@@ -116,11 +116,11 @@ class ChatController {
 
     @GetMapping("/directory")
     ResponseEntity<List<CandidateChat.ProfileView>> directory(
-            @RequestParam(defaultValue = "") String name) {
+            Principal user, @RequestParam(defaultValue = "") String name) {
         if (name.length() > 80)
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Tên tìm kiếm tối đa 80 ký tự.");
-        return noStore(chat.directory(name.strip()));
+        return noStore(chat.directory(user.getName(), name.strip()));
     }
 
     @PostMapping("/retract")
@@ -137,6 +137,11 @@ class ChatController {
                     HttpStatus.BAD_REQUEST, "Họ tên tối đa 80 ký tự và không có ký tự điều khiển.");
         }
         return name.isEmpty() ? null : name;
+    }
+
+    @GetMapping("/conversations")
+    ResponseEntity<List<CandidateChat.Conversation>> conversations(Principal user) {
+        return noStore(chat.conversations(user.getName()));
     }
 
     @GetMapping("/contacts")

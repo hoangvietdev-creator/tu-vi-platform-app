@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './session'
 
 test('submits the chart form to the calendar backend and shows the valid birth window', async ({ page }) => {
   await page.goto('/')
@@ -72,12 +72,20 @@ test('switches themes without resetting an active form and restores the selected
   page.on('request', (request) => {
     if (request.url().includes('/api/v1/calendar/')) lookupRequests.push(request.url())
   })
-  for (const theme of ['porcelain-blue', 'ink-wash', 'black-vermilion', 'antique-paper', 'jade-gold']) {
-    await page.locator('.appearance-bar').getByLabel('Giao diện').selectOption(theme)
+  for (const [theme, label] of [
+    ['porcelain-blue', 'Thủy'],
+    ['ink-wash', 'Kim'],
+    ['black-vermilion', 'Hỏa'],
+    ['antique-paper', 'Thổ'],
+    ['jade-gold', 'Mộc'],
+  ]) {
+    await page.getByRole('button', { name: 'Giao diện' }).click()
+    await page.getByRole('button', { name: label, exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await expect(page.getByLabel('Họ tên')).toHaveValue('Nguyễn An')
   }
-  await page.locator('.appearance-bar').getByLabel('Giao diện').selectOption('antique-paper')
+  await page.getByRole('button', { name: 'Giao diện' }).click()
+  await page.getByRole('button', { name: 'Thổ', exact: true }).click()
   expect(lookupRequests).toHaveLength(0)
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'antique-paper')
@@ -107,6 +115,7 @@ test('protects Testering and displays real health after engineering authenticati
   expect(password, 'The Compose engineering credential is required for this test.').toBeTruthy()
   const context = await browser.newContext({
     baseURL,
+    storageState: { cookies: [], origins: [] },
     httpCredentials: { username: 'engineer', password: password! },
   })
   try {

@@ -31,7 +31,7 @@ public final class NatalAnalysis {
         if (query.through().isBefore(query.from())) throw invalid("Khoảng ngày không hợp lệ.");
         if (query.conditions() == null
                 || (query.conditions().isEmpty() && query.weight() == null)
-                || query.conditions().size() > 12
+                || query.conditions().size() > 48
                 || query.mode() == null
                 || query.limit() < 1
                 || query.limit() > 100) {
@@ -62,7 +62,34 @@ public final class NatalAnalysis {
         String domain =
                 policy == LeapPolicy.EXCLUDE ? SEARCH_SCOPE : "LUNAR_MONTHS_" + policy.name();
         var compiled = query.conditions().stream().map(Compiled::new).toList();
+        var required = query.required() == null ? List.<Integer>of() : query.required();
+        if (required.size() > compiled.size()
+                || required.stream()
+                        .anyMatch(index -> index == null || index < 0 || index >= compiled.size())
+                || new java.util.HashSet<>(required).size() != required.size()) {
+            throw invalid("Điều kiện bắt buộc không hợp lệ.");
+        }
         var groups = compileGroups(query.groups(), compiled);
+        var mandatory = required.stream().map(compiled::get).toList();
+        var optional =
+                compiled.stream()
+                        .filter(rule -> mandatory.stream().noneMatch(test -> test == rule))
+                        .toList();
+        var optionalGroups =
+                groups.stream()
+                        .map(
+                                group ->
+                                        group.stream()
+                                                .filter(
+                                                        rule ->
+                                                                mandatory.stream()
+                                                                        .noneMatch(
+                                                                                test ->
+                                                                                        test
+                                                                                                == rule))
+                                                .toList())
+                        .filter(group -> !group.isEmpty())
+                        .toList();
         ArrayList<Match> matches = new ArrayList<>(query.limit());
         Cursor last = null;
         int excludedLeapDays = 0;
@@ -91,12 +118,15 @@ public final class NatalAnalysis {
                                                 day.lunarDate(), hour, policy != LeapPolicy.EXCLUDE)
                                         .totalChi();
                 if (weight != null && !query.weight().matches(weight)) continue;
+                if (!mandatory.isEmpty()
+                        && !matches(day, hour, gender, Mode.ALL, mandatory, policy)) continue;
                 boolean accepted =
-                        groups.isEmpty()
-                                ? compiled.isEmpty()
+                        optionalGroups.isEmpty()
+                                ? optional.isEmpty()
                                         || matches(
-                                                day, hour, gender, query.mode(), compiled, policy)
-                                : matchGroups(day, hour, gender, query.mode(), groups, policy);
+                                                day, hour, gender, query.mode(), optional, policy)
+                                : matchGroups(
+                                        day, hour, gender, query.mode(), optionalGroups, policy);
                 if (!accepted) continue;
                 if (matches.size() == query.limit()) {
                     return new Page(
@@ -399,7 +429,35 @@ public final class NatalAnalysis {
             Cursor after,
             int limit,
             LeapPolicy leapPolicy,
-            List<List<Integer>> groups) {
+            List<List<Integer>> groups,
+            List<Integer> required) {
+        public Query(
+                LocalDate from,
+                LocalDate through,
+                Integer hourBranch,
+                NatalEngine.Gender gender,
+                Mode mode,
+                List<Condition> conditions,
+                WeightFilter weight,
+                Cursor after,
+                int limit,
+                LeapPolicy leapPolicy,
+                List<List<Integer>> groups) {
+            this(
+                    from,
+                    through,
+                    hourBranch,
+                    gender,
+                    mode,
+                    conditions,
+                    weight,
+                    after,
+                    limit,
+                    leapPolicy,
+                    groups,
+                    null);
+        }
+
         public Query(
                 LocalDate from,
                 LocalDate through,
