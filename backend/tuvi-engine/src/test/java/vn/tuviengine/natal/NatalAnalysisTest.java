@@ -22,6 +22,31 @@ class NatalAnalysisTest {
     private final NatalAnalysis analysis = new NatalAnalysis(calendar, engine);
 
     @Test
+    void filtersFixedPalacesByTheIndependentCivilDayCanChi() {
+        // lunar-javascript 1.7.7, Jan 29 is Mậu Tuất and Jan 30 is Kỷ Hợi.
+        var date = LocalDate.of(2025, 1, 29);
+        var query =
+                new Query(
+                        date,
+                        date.plusDays(1),
+                        4,
+                        MALE,
+                        Mode.ALL,
+                        List.of(new Condition(10, null, Kind.PALACE, "Mệnh", null, false)),
+                        null,
+                        null,
+                        10,
+                        null);
+        assertThat(analysis.search(query, 4, 10).matches())
+                .extracting(match -> match.cursor().date())
+                .containsExactly(date);
+        assertThat(analysis.search(query, 5, 11).matches())
+                .extracting(match -> match.cursor().date())
+                .containsExactly(date.plusDays(1));
+        assertThatIllegalArgumentException().isThrownBy(() -> analysis.search(query, 4, 11));
+    }
+
+    @Test
     void pagesThroughAllHourAndGenderKeysWithoutDroppingRatWindows() {
         var date = LocalDate.of(2025, 1, 29);
         var wanted = new Condition(null, 0, Kind.TRIET, null, null, false);

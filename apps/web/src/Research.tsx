@@ -16,6 +16,16 @@ const subjects = [
     name: 'Tử Vi Đẩu Số',
     methods: [
       { name: 'Tam Hợp phái', path: '/', coverage: 'Lập lá số theo bộ quy tắc vi-natal-reference' },
+      {
+        name: 'Phi cung Tứ Hóa · bảng lasotuvi',
+        path: '/nghien-cuu/lab?method=ZI_WEI_VI',
+        coverage: 'Can cung và sao nhận hóa trên lá số Tam Hợp',
+      },
+      {
+        name: 'Phi cung Tứ Hóa · bảng iztro',
+        path: '/nghien-cuu/lab?method=ZI_WEI_IZTRO',
+        coverage: 'Đối chiếu dị bản Hóa Khoa của Canh và Nhâm',
+      },
       { name: 'Phi Tinh phái' },
       { name: 'Tứ Hóa phái' },
       { name: 'Trung Châu phái' },
@@ -27,7 +37,11 @@ const subjects = [
     methods: [
       { name: 'Tử Bình', path: '/bat-tu', coverage: 'Tứ Trụ, Tàng Can, Thập Thần và Đại vận' },
       { name: 'Cách Cục' },
-      { name: 'Vượng Suy' },
+      {
+        name: 'Vượng Suy',
+        path: '/nghien-cuu/lab?method=BAZI_SEASON',
+        coverage: 'Vượng Tướng Hưu Tù Tử theo chi tháng tiết khí',
+      },
       { name: 'Điều Hậu' },
       { name: 'Manh phái' },
     ],
@@ -42,13 +56,40 @@ const subjects = [
       { name: 'Nguyệt Gia' },
       { name: 'Niên Gia' },
       { name: 'Trí Nhuận' },
-      { name: 'Sách Bổ' },
+      {
+        name: 'Sách Bổ',
+        path: '/nghien-cuu/lab?method=QI_MEN',
+        coverage: 'Thời Gia, định cục và an địa bàn',
+      },
     ],
   },
-  { name: 'Đại Lục Nhâm', methods: [{ name: 'Cửu Tông Môn' }, { name: 'Các phương pháp lập khóa' }] },
+  {
+    name: 'Đại Lục Nhâm',
+    methods: [
+      { name: 'Cửu Tông Môn' },
+      {
+        name: 'Các phương pháp lập khóa',
+        path: '/nghien-cuu/lab?method=DA_LIU_REN',
+        coverage: 'Nguyệt tướng, thiên bàn và Tứ Khóa',
+      },
+    ],
+  },
   {
     name: 'Thái Ất Thần Số',
-    methods: [{ name: 'Niên Kế' }, { name: 'Nguyệt Kế' }, { name: 'Nhật Kế' }, { name: 'Thời Kế' }],
+    methods: [
+      {
+        name: 'Niên Kế',
+        path: '/nghien-cuu/lab?method=TAKE_TONG_ZONG_YEAR',
+        coverage: 'Tích số và cục theo ba bản',
+      },
+      {
+        name: 'Nguyệt Kế',
+        path: '/nghien-cuu/lab?method=TAKE_TONG_ZONG_MONTH',
+        coverage: 'Tích số và cục theo ba bản',
+      },
+      { name: 'Nhật Kế' },
+      { name: 'Thời Kế' },
+    ],
   },
   {
     name: 'Lục Hào',
@@ -62,13 +103,22 @@ const subjects = [
     name: 'Huyền Không',
     methods: [
       { name: 'Phi Tinh', path: '/huyen-khong', coverage: 'Bàn phi tinh năm theo Lập Xuân' },
+      {
+        name: 'Vận bàn Tam Nguyên',
+        path: '/nghien-cuu/lab?method=XUAN_KONG_PERIOD',
+        coverage: 'Phi thuận theo vận 20 năm',
+      },
       { name: 'Đại Quái' },
       { name: 'Lục Pháp' },
     ],
   },
   {
     name: 'Thất Chính Tứ Dư',
-    methods: [{ name: 'Các phương pháp tinh mệnh' }, { name: 'Hệ thống Quả Lão' }],
+    methods: [
+      { name: 'Thất Chính thiên văn', path: '/thien-van', coverage: 'Vị trí biểu kiến của bảy thiên thể' },
+      { name: 'Các phương pháp tinh mệnh' },
+      { name: 'Hệ thống Quả Lão' },
+    ],
   },
 ]
 

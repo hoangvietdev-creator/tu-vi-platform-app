@@ -83,6 +83,14 @@ final class NatalStars {
         {"Phá Quân", "Cự Môn", "Thái Âm", "Tham Lang"}
     };
 
+    static String transformationName(int index) {
+        return TRANSFORMATIONS[index];
+    }
+
+    static String transformationTarget(int stem, int index) {
+        return TARGETS[stem][index];
+    }
+
     static List<String> starNames() {
         return SupportedStars.NAMES;
     }

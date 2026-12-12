@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts/research/methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getResearchMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/research/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateResearchBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charts/research/liu-yao": {
         parameters: {
             query?: never;
@@ -323,6 +355,46 @@ export interface components {
                 complete: boolean;
             };
         };
+        ResearchMethod: {
+            id: string;
+            label: string;
+            version: string;
+            /** Format: uri */
+            source: string;
+            requiresGender: boolean;
+        };
+        ResearchInput: {
+            /** Format: date */
+            date: string;
+            time: string;
+            gender?: components["schemas"]["Gender"] | null;
+        };
+        ResearchCell: {
+            id: string;
+            label: string;
+            value: string;
+        };
+        ResearchBatch: {
+            method: components["schemas"]["ResearchMethod"];
+            calendarVersion: string;
+            solarTermsVersion: string;
+            uniqueInputs: number;
+            rows: {
+                index: number;
+                input: components["schemas"]["ResearchInput"];
+                error: string | null;
+                result: {
+                    sections: {
+                        title: string;
+                        cells: components["schemas"]["ResearchCell"][];
+                    }[];
+                    trace: string[];
+                    facts: {
+                        [key: string]: string;
+                    };
+                } | null;
+            }[];
+        };
         LiuYaoResult: {
             ruleVersion: string;
             input: (6 | 7 | 8 | 9)[];
@@ -454,6 +526,8 @@ export interface components {
             /** Format: date */
             through: string;
             hourBranch?: number | null;
+            dayStem?: number | null;
+            dayBranch?: number | null;
             /** @enum {unknown} */
             gender?: "MALE" | "FEMALE" | null;
             /** @enum {unknown} */
@@ -742,6 +816,55 @@ export interface operations {
                     "application/json": components["schemas"]["NatalRules"];
                 };
             };
+        };
+    };
+    getResearchMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available methods with exact versions and sources */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchMethod"][];
+                };
+            };
+        };
+    };
+    calculateResearchBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    method: string;
+                    version: string;
+                    inputs: components["schemas"]["ResearchInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Ordered results or per-record validation errors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchBatch"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
         };
     };
     calculateLiuYao: {

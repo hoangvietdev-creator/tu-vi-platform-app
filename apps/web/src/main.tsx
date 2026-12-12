@@ -19,6 +19,8 @@ import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
 import { ChatScreen } from './Chat'
 import { AdminScreen, WalletScreen } from './Platform'
 import { AnnualStarsScreen, LiuYaoScreen, ResearchScreen } from './Research'
+import { ResearchLabScreen } from './ResearchLab'
+import { AstronomyScreen } from './AstronomyScreen'
 import './research.css'
 import { EasternReference, EasternSystems } from './EasternSystems'
 import { AccountScreen, SignInScreen } from './Account'
@@ -44,6 +46,7 @@ import './refinements.css'
 import './fonts/fonts.css'
 import './workspace-layout.css'
 import './release-layout.css'
+import './navigation-themes.css'
 
 const themes = [
   ['jade-gold', 'Mộc'],
@@ -205,6 +208,8 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
       '/xuat-du-lieu': 'In PDF',
       '/vi': 'Ví',
       '/quan-tri': 'Quản trị',
+      '/nghien-cuu/lab': 'Tính theo phương pháp',
+      '/thien-van': 'Thất Chính thiên văn',
       '/luc-hao': 'Lục Hào Nạp Giáp',
       '/huyen-khong': 'Huyền Không Phi Tinh năm',
     }[pathname] ||
@@ -383,6 +388,8 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             <Route path="/nguon" element={<Sources />} />
             <Route path="/thuat-so" element={<EasternSystems />} />
             <Route path="/nghien-cuu" element={<ResearchScreen />} />
+            <Route path="/nghien-cuu/lab" element={<ResearchLabScreen />} />
+            <Route path="/thien-van" element={<AstronomyScreen />} />
             <Route path="/luc-hao" element={<LiuYaoScreen />} />
             <Route path="/huyen-khong" element={<AnnualStarsScreen />} />
             <Route

@@ -93,7 +93,7 @@ public final class NatalEngine {
         int monthBase = month + 1;
         int life = branch(monthBase - hourBranch);
         int body = branch(monthBase + hourBranch);
-        int palaceStem = (2 * (stem % 5 + 1) + branch(life - 2)) % 10;
+        int palaceStem = palaceStem(stem, life);
         int bureau = NAP_AM_BUREAUS[Sexagenary.index(palaceStem, life) / 2];
         int direction = ((stem % 2 == 0) == (gender == Gender.MALE)) ? 1 : -1;
         int sinhStart = LIFE_STAGE_START[bureau - 2];
@@ -172,6 +172,10 @@ public final class NatalEngine {
 
     public static List<String> starNames() {
         return NatalStars.starNames();
+    }
+
+    static int palaceStem(int yearStem, int palaceBranch) {
+        return (2 * (yearStem % 5 + 1) + branch(palaceBranch - 2)) % 10;
     }
 
     static int branch(int index) {

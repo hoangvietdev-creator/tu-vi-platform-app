@@ -139,7 +139,9 @@ class NatalController {
                         limit,
                         input.leapPolicy(),
                         input.groups(),
-                        input.required()));
+                        input.required()),
+                input.dayStem(),
+                input.dayBranch());
     }
 
     @PostMapping("/score")
@@ -197,7 +199,9 @@ class NatalController {
             Integer limit,
             NatalEngine.LeapPolicy leapPolicy,
             List<List<Integer>> groups,
-            List<Integer> required) {}
+            List<Integer> required,
+            Integer dayStem,
+            Integer dayBranch) {}
 
     record FortuneView(NatalEngine.Result natal, FortuneEngine.Result fortune) {}
 

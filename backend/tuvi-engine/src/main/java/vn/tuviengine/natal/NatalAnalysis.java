@@ -26,6 +26,15 @@ public final class NatalAnalysis {
     }
 
     public Page search(Query query) {
+        return search(query, null, null);
+    }
+
+    public Page search(Query query, Integer dayStem, Integer dayBranch) {
+        if ((dayStem != null && (dayStem < 0 || dayStem > 9))
+                || (dayBranch != null && !validIndex(dayBranch))
+                || (dayStem != null && dayBranch != null && dayStem % 2 != dayBranch % 2)) {
+            throw invalid("Cặp Nhật Can và Nhật Chi không hợp lệ.");
+        }
         VietnameseCalendar.requireSupported(query.from());
         VietnameseCalendar.requireSupported(query.through());
         if (query.through().isBefore(query.from())) throw invalid("Khoảng ngày không hợp lệ.");
@@ -96,6 +105,8 @@ public final class NatalAnalysis {
         LocalDate start = after == null ? query.from() : after.date();
         for (LocalDate date = start; !date.isAfter(query.through()); date = date.plusDays(1)) {
             var day = calendar.lookup(date);
+            if ((dayStem != null && dayStem != day.dayCanChi().stem())
+                    || (dayBranch != null && dayBranch != day.dayCanChi().branch())) continue;
             if (day.lunarDate().leap() && policy == LeapPolicy.EXCLUDE) {
                 excludedLeapDays++;
                 continue;

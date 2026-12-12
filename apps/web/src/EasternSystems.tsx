@@ -7,9 +7,12 @@ import { normalizeName } from './catalog'
 const groups = [
   [
     'Mệnh lý học',
-    'Tử Vi Đẩu Số | 紫微斗數 | /;Bát Tự – Tứ Trụ | 八字四柱 | /bat-tu;Cân Xương Tính Số | 稱骨算命 | /can-xuong;Hà Lạc Lý Số | 河洛理數;Thiết Bản Thần Số | 鐵板神數;Thiệu Tử Thần Số | 邵子神數;Lộc Mệnh Pháp | 祿命法;Thất Chính Tứ Dư | 七政四餘',
+    'Tử Vi Đẩu Số | 紫微斗數 | /;Bát Tự – Tứ Trụ | 八字四柱 | /bat-tu;Cân Xương Tính Số | 稱骨算命 | /can-xuong;Hà Lạc Lý Số | 河洛理數;Thiết Bản Thần Số | 鐵板神數;Thiệu Tử Thần Số | 邵子神數;Lộc Mệnh Pháp | 祿命法;Thất Chính Tứ Dư | 七政四餘 | /thien-van',
   ],
-  ['Tam Thức', 'Thái Ất Thần Số | 太乙神數;Kỳ Môn Độn Giáp | 奇門遁甲;Đại Lục Nhâm | 大六壬'],
+  [
+    'Tam Thức',
+    'Thái Ất Thần Số | 太乙神數 | /nghien-cuu/lab?method=TAKE_TONG_ZONG_YEAR;Kỳ Môn Độn Giáp | 奇門遁甲 | /nghien-cuu/lab?method=QI_MEN;Đại Lục Nhâm | 大六壬 | /nghien-cuu/lab?method=DA_LIU_REN',
+  ],
   [
     'Dịch học và tượng số học',
     'Lục Hào Nạp Giáp | 六爻納甲 | /luc-hao;Mai Hoa Dịch Số | 梅花易數;Tiểu Lục Nhâm | 小六壬;Hoàng Cực Kinh Thế | 皇極經世;Tiên Thiên Dịch Số | 先天易數;Hậu Thiên Dịch Số | 後天易數;Hỏa Châu Lâm | 火珠林;Kinh Phòng Dịch | 京房易;Hà Đồ | 河圖 | #ha-do;Lạc Thư | 洛書 | #lac-thu;Thái Huyền Kinh | 太玄經',

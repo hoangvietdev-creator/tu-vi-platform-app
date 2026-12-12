@@ -48,6 +48,9 @@ importers:
       '@tuvi/theme-system':
         specifier: workspace:*
         version: link:../../packages/theme-system
+      astronomy-engine:
+        specifier: 2.1.19
+        version: 2.1.19
       react:
         specifier: 19.2.7
         version: 19.2.7

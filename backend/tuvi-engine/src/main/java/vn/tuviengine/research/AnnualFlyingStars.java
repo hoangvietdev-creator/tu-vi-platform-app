@@ -42,16 +42,17 @@ public final class AnnualFlyingStars {
     public Result calculate(LocalDate date, LocalTime time) {
         var year = solarTerms.solarYear(date, time);
         int center = 1 + floorMod(REFERENCE_YEAR_WITH_STAR_ONE - year.year(), 9);
-        List<Palace> palaces =
-                IntStream.range(0, PALACES.length)
-                        .mapToObj(
-                                index -> {
-                                    int number =
-                                            1 + floorMod(center - 1 + FLIGHT_DISTANCE[index], 9);
-                                    return new Palace(PALACES[index], number, NAMES[number - 1]);
-                                })
-                        .toList();
-        return new Result(VERSION, year.year(), year.beginsAt(), center, palaces);
+        return new Result(VERSION, year.year(), year.beginsAt(), center, flight(center));
+    }
+
+    public static List<Palace> flight(int center) {
+        return IntStream.range(0, PALACES.length)
+                .mapToObj(
+                        index -> {
+                            int number = 1 + floorMod(center - 1 + FLIGHT_DISTANCE[index], 9);
+                            return new Palace(PALACES[index], number, NAMES[number - 1]);
+                        })
+                .toList();
     }
 
     public record Result(

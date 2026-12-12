@@ -1,3 +1,4 @@
+import { stems } from './annual-rules'
 import { SearchExport } from './SearchExport'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -309,6 +310,8 @@ export function ChartSearchScreen() {
     }
     const next: ChartQuery = {
       from: String(data.get('from')),
+      dayStem: data.get('dayStem') ? Number(data.get('dayStem')) : null,
+      dayBranch: data.get('dayBranch') ? Number(data.get('dayBranch')) : null,
       through: String(data.get('through')),
       hourBranch: hour ? Number(hour) : null,
       gender: gender === 'MALE' || gender === 'FEMALE' ? gender : null,
@@ -387,6 +390,28 @@ export function ChartSearchScreen() {
                 <option value="">Tất cả</option>
                 <option value="MALE">Nam</option>
                 <option value="FEMALE">Nữ</option>
+              </select>
+            </label>
+            <label>
+              Nhật Can Bát Tự
+              <select name="dayStem" defaultValue={restored?.dayStem ?? ''}>
+                <option value="">Tất cả</option>
+                {stems.map((label, index) => (
+                  <option key={label} value={index}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Nhật Chi Bát Tự
+              <select name="dayBranch" defaultValue={restored?.dayBranch ?? ''}>
+                <option value="">Tất cả</option>
+                {branches.map((label, index) => (
+                  <option key={label} value={index}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
             <LeapPolicySelect defaultValue={restored?.leapPolicy} />

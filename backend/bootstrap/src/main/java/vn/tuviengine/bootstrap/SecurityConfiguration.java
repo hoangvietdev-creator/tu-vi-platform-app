@@ -44,6 +44,7 @@ class SecurityConfiguration {
                                                 "/actuator/health",
                                                 "/api/v1/calendar/policy",
                                                 "/api/v1/charts/rules",
+                                                "/api/v1/charts/research/methods",
                                                 "/api/v1/bone-weight/tables",
                                                 "/api/v1/chat/session",
                                                 "/api/v1/chat/providers")
@@ -56,6 +57,7 @@ class SecurityConfiguration {
                                                 "/api/v1/calendar/search/export",
                                                 "/api/v1/charts/natal",
                                                 "/api/v1/charts/research/liu-yao",
+                                                "/api/v1/charts/research/batch",
                                                 "/api/v1/charts/research/annual-stars",
                                                 "/api/v1/charts/search",
                                                 "/api/v1/charts/search/export",

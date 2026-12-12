@@ -82,6 +82,41 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NatalRules' }
+  /api/v1/charts/research/methods:
+    get:
+      operationId: getResearchMethods
+      responses:
+        '200':
+          description: Available methods with exact versions and sources
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ResearchMethod' } }
+  /api/v1/charts/research/batch:
+    post:
+      operationId: calculateResearchBatch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [method, version, inputs]
+              properties:
+                method: { type: string }
+                version: { type: string }
+                inputs:
+                  type: array
+                  minItems: 1
+                  maxItems: 64
+                  items: { $ref: '#/components/schemas/ResearchInput' }
+      responses:
+        '200':
+          description: Ordered results or per-record validation errors
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResearchBatch' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
   /api/v1/charts/research/liu-yao:
     post:
       operationId: calculateLiuYao
@@ -430,6 +465,63 @@ components:
                     items: { $ref: '#/components/schemas/BirthInterval' }
             nextAfter: { type: [string, 'null'], format: date }
             complete: { type: boolean }
+    ResearchMethod:
+      type: object
+      required: [id, label, version, source, requiresGender]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        version: { type: string }
+        source: { type: string, format: uri }
+        requiresGender: { type: boolean }
+    ResearchInput:
+      type: object
+      required: [date, time]
+      properties:
+        date: { type: string, format: date }
+        time: { type: string }
+        gender:
+          oneOf:
+            - $ref: '#/components/schemas/Gender'
+            - type: 'null'
+    ResearchCell:
+      type: object
+      required: [id, label, value]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        value: { type: string }
+    ResearchBatch:
+      type: object
+      required: [method, calendarVersion, solarTermsVersion, rows, uniqueInputs]
+      properties:
+        method: { $ref: '#/components/schemas/ResearchMethod' }
+        calendarVersion: { type: string }
+        solarTermsVersion: { type: string }
+        uniqueInputs: { type: integer }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [index, input, result, error]
+            properties:
+              index: { type: integer }
+              input: { $ref: '#/components/schemas/ResearchInput' }
+              error: { type: [string, 'null'] }
+              result:
+                type: [object, 'null']
+                required: [sections, trace, facts]
+                properties:
+                  sections:
+                    type: array
+                    items:
+                      type: object
+                      required: [title, cells]
+                      properties:
+                        title: { type: string }
+                        cells: { type: array, items: { $ref: '#/components/schemas/ResearchCell' } }
+                  trace: { type: array, items: { type: string } }
+                  facts: { type: object, additionalProperties: { type: string } }
     LiuYaoResult:
       type: object
       required: [ruleVersion, input, base, transformed]
@@ -608,6 +700,8 @@ components:
         from: { type: string, format: date }
         through: { type: string, format: date }
         hourBranch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
+        dayStem: { type: [integer, 'null'], minimum: 0, maximum: 9 }
+        dayBranch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
         gender: { enum: [MALE, FEMALE, null] }
         mode: { enum: [ALL, ANY] }
         leapPolicy: { $ref: '#/components/schemas/LeapPolicy' }

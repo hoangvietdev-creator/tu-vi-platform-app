@@ -1,0 +1,102 @@
+:root {
+  --navigation-thread: color-mix(in srgb, var(--page-light) 31%, transparent);
+  --toolbar-tint: #deeedf;
+  --navigation-tint: #e1ffb9;
+  --navigation-repeat: 28px 15px;
+  --navigation-motif-image: radial-gradient(
+      ellipse 45% 76% at 50% 100%,
+      transparent 75%,
+      var(--navigation-thread) 80% 83%,
+      transparent 88%
+    )
+    0 0 / var(--navigation-repeat);
+}
+[data-theme='black-vermilion'],
+[data-swatch='black-vermilion'] {
+  --toolbar-tint: #f6ddd5;
+  --navigation-tint: #ffd17d;
+  --navigation-motif-image:
+    repeating-conic-gradient(
+        from 12deg at 50% 50%,
+        var(--navigation-thread) 0deg 4deg,
+        transparent 5deg 45deg
+      )
+      0 0 / 29px 29px,
+    radial-gradient(circle, transparent 21%, var(--navigation-thread) 22% 26%, transparent 28%) 0 0 / 29px
+      29px;
+}
+[data-theme='porcelain-blue'],
+[data-swatch='porcelain-blue'] {
+  --toolbar-tint: #d9e8f8;
+  --navigation-tint: #b8eeff;
+  --navigation-motif-image: repeating-radial-gradient(
+      ellipse at 0% 112%,
+      transparent 0 6px,
+      var(--navigation-thread) 7px 8px,
+      transparent 9px 13px
+    )
+    0 0 / 39px 23px;
+}
+[data-theme='ink-wash'],
+[data-swatch='ink-wash'] {
+  --toolbar-tint: #e9e9eb;
+  --navigation-tint: #f5f2ef;
+  --navigation-motif-image:
+    repeating-linear-gradient(
+      134deg,
+      transparent 0 10px,
+      var(--navigation-thread) 11px 12px,
+      transparent 13px 17px
+    ),
+    repeating-linear-gradient(
+      46deg,
+      transparent 0 10px,
+      var(--navigation-thread) 11px 12px,
+      transparent 13px 17px
+    );
+}
+[data-theme='antique-paper'],
+[data-swatch='antique-paper'] {
+  --toolbar-tint: #f0e2b8;
+  --navigation-tint: #ffdf91;
+  --navigation-motif-image:
+    conic-gradient(
+        from 90deg,
+        transparent 0deg 90deg,
+        var(--navigation-thread) 90deg 180deg,
+        transparent 180deg 270deg,
+        var(--navigation-thread) 270deg
+      )
+      0 0 / 22px 22px,
+    repeating-linear-gradient(0deg, transparent 0 20px, var(--navigation-thread) 21px 22px);
+}
+[data-swatch='jade-gold'] {
+  --navigation-tint: #e1ffb9;
+  --navigation-motif-image: radial-gradient(
+      ellipse 45% 76% at 50% 100%,
+      transparent 75%,
+      var(--navigation-thread) 80% 83%,
+      transparent 88%
+    )
+    0 0 / 28px 15px;
+}
+.sidebar,
+.sidebar .brand,
+.sidebar nav.menu-open {
+  background:
+    var(--navigation-motif-image),
+    linear-gradient(145deg, var(--sidebar), color-mix(in srgb, var(--sidebar) 76%, var(--theme-glow)));
+}
+[data-theme] .appearance-bar,
+.appearance-bar {
+  background:
+    linear-gradient(90deg, var(--paper), transparent 58%), var(--navigation-motif-image), var(--toolbar-tint);
+}
+[data-luminance='night'] .appearance-bar {
+  background:
+    linear-gradient(90deg, var(--paper), transparent 58%), var(--navigation-motif-image), var(--sidebar);
+}
+.theme-palette button[data-swatch] {
+  --navigation-thread: color-mix(in srgb, var(--navigation-tint) 43%, transparent);
+  background: var(--navigation-motif-image), linear-gradient(150deg, var(--swatch-light), var(--swatch-dark));
+}

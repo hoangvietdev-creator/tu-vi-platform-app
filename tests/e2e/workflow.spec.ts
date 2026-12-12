@@ -72,6 +72,8 @@ test('switches themes without resetting an active form and restores the selected
   page.on('request', (request) => {
     if (request.url().includes('/api/v1/calendar/')) lookupRequests.push(request.url())
   })
+  const toolbarMotifs = new Set<string>()
+  const menuMotifs = new Set<string>()
   for (const [theme, label] of [
     ['porcelain-blue', 'Thủy'],
     ['ink-wash', 'Kim'],
@@ -83,7 +85,18 @@ test('switches themes without resetting an active form and restores the selected
     await page.getByRole('button', { name: label, exact: true }).click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await expect(page.getByLabel('Họ tên')).toHaveValue('Nguyễn An')
+    toolbarMotifs.add(
+      await page.locator('.appearance-bar').evaluate((bar) => getComputedStyle(bar).backgroundImage),
+    )
+    await page.getByRole('button', { name: 'Điều hướng' }).click()
+    menuMotifs.add(
+      await page.locator('.sidebar nav.menu-open').evaluate((menu) => getComputedStyle(menu).backgroundImage),
+    )
+    await page.getByRole('button', { name: 'Điều hướng' }).click()
   }
+  expect(toolbarMotifs.size).toBe(5)
+  expect(menuMotifs.size).toBe(5)
+  expect([...toolbarMotifs, ...menuMotifs]).not.toContain('none')
   await page.getByRole('button', { name: 'Giao diện' }).click()
   await page.getByRole('button', { name: 'Thổ', exact: true }).click()
   expect(lookupRequests).toHaveLength(0)
