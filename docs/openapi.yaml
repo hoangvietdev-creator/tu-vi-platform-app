@@ -82,6 +82,52 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/NatalRules' }
+  /api/v1/charts/research/liu-yao:
+    post:
+      operationId: calculateLiuYao
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lines]
+              properties:
+                lines:
+                  type: array
+                  description: Six line values, from the bottom to the top.
+                  minItems: 6
+                  maxItems: 6
+                  items: { type: integer, enum: [6, 7, 8, 9] }
+      responses:
+        '200':
+          description: Nạp Giáp, Bát Cung and Thế Ứng results
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LiuYaoResult' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+  /api/v1/charts/research/annual-stars:
+    post:
+      operationId: calculateAnnualFlyingStars
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date, time]
+              properties:
+                date: { type: string, format: date }
+                time: { type: string, examples: ['12:00'] }
+      responses:
+        '200':
+          description: Nine annual flying stars in Lo Shu positions
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnnualStars' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
   /api/v1/charts/natal:
     post:
       operationId: natalChart
@@ -384,6 +430,67 @@ components:
                     items: { $ref: '#/components/schemas/BirthInterval' }
             nextAfter: { type: [string, 'null'], format: date }
             complete: { type: boolean }
+    LiuYaoResult:
+      type: object
+      required: [ruleVersion, input, base, transformed]
+      properties:
+        ruleVersion: { type: string }
+        input: { type: array, minItems: 6, maxItems: 6, items: { type: integer, enum: [6, 7, 8, 9] } }
+        base: { $ref: '#/components/schemas/HexagramBoard' }
+        transformed:
+          oneOf:
+            - $ref: '#/components/schemas/HexagramBoard'
+            - type: 'null'
+    HexagramBoard:
+      type: object
+      required:
+        [number, name, han, upper, lower, palace, palaceElement, rank, worldLine, responseLine, code, lines]
+      properties:
+        number: { type: integer, minimum: 1, maximum: 64 }
+        name: { type: string }
+        han: { type: string }
+        upper: { type: string }
+        lower: { type: string }
+        palace: { type: string }
+        palaceElement: { type: string }
+        rank: { type: string }
+        worldLine: { type: integer, minimum: 1, maximum: 6 }
+        responseLine: { type: integer, minimum: 1, maximum: 6 }
+        code: { type: string, pattern: '^[01]{6}$' }
+        lines:
+          type: array
+          minItems: 6
+          maxItems: 6
+          items:
+            type: object
+            required: [position, yang, stem, branch, element, relative]
+            properties:
+              position: { type: integer, minimum: 1, maximum: 6 }
+              yang: { type: boolean }
+              stem: { type: string }
+              branch: { type: string }
+              element: { type: string }
+              relative: { type: string }
+    AnnualStars:
+      type: object
+      required: [ruleVersion, solarYear, yearStarts, centerStar, palaces]
+      properties:
+        ruleVersion: { type: string }
+        solarYear: { type: integer }
+        yearStarts: { type: string, format: date-time }
+        centerStar: { type: integer, minimum: 1, maximum: 9 }
+        palaces:
+          type: array
+          description: Row-wise from southeast to northwest, south at the top.
+          minItems: 9
+          maxItems: 9
+          items:
+            type: object
+            required: [direction, star, name]
+            properties:
+              direction: { type: string }
+              star: { type: integer, minimum: 1, maximum: 9 }
+              name: { type: string }
     NatalRules:
       type: object
       required: [version, sources, palaces, stars, lifeStages, searchScope]

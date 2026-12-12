@@ -12,11 +12,11 @@ const groups = [
   ['Tam Thức', 'Thái Ất Thần Số | 太乙神數;Kỳ Môn Độn Giáp | 奇門遁甲;Đại Lục Nhâm | 大六壬'],
   [
     'Dịch học và tượng số học',
-    'Lục Hào Nạp Giáp | 六爻納甲;Mai Hoa Dịch Số | 梅花易數;Tiểu Lục Nhâm | 小六壬;Hoàng Cực Kinh Thế | 皇極經世;Tiên Thiên Dịch Số | 先天易數;Hậu Thiên Dịch Số | 後天易數;Hỏa Châu Lâm | 火珠林;Kinh Phòng Dịch | 京房易;Hà Đồ | 河圖 | #ha-do;Lạc Thư | 洛書 | #lac-thu;Thái Huyền Kinh | 太玄經',
+    'Lục Hào Nạp Giáp | 六爻納甲 | /luc-hao;Mai Hoa Dịch Số | 梅花易數;Tiểu Lục Nhâm | 小六壬;Hoàng Cực Kinh Thế | 皇極經世;Tiên Thiên Dịch Số | 先天易數;Hậu Thiên Dịch Số | 後天易數;Hỏa Châu Lâm | 火珠林;Kinh Phòng Dịch | 京房易;Hà Đồ | 河圖 | #ha-do;Lạc Thư | 洛書 | #lac-thu;Thái Huyền Kinh | 太玄經',
   ],
   [
     'Phong thủy lý khí',
-    'Bát Trạch | 八宅;Huyền Không Phi Tinh | 玄空飛星;Huyền Không Đại Quái | 玄空大卦;Huyền Không Lục Pháp | 玄空六法;Tam Hợp Phong Thủy | 三合風水;Tam Nguyên Phong Thủy | 三元風水;Cửu Cung Phi Tinh | 九宮飛星;Cửu Tinh Khí Học | 九星氣學;Nhị Thập Tứ Sơn | 二十四山 | #son;Thất Thập Nhị Long | 七十二龍;Bách Nhị Thập Phân Kim | 百二十分金;Thước Lỗ Ban | 魯班尺',
+    'Bát Trạch | 八宅;Huyền Không Phi Tinh | 玄空飛星 | /huyen-khong;Huyền Không Đại Quái | 玄空大卦;Huyền Không Lục Pháp | 玄空六法;Tam Hợp Phong Thủy | 三合風水;Tam Nguyên Phong Thủy | 三元風水;Cửu Cung Phi Tinh | 九宮飛星;Cửu Tinh Khí Học | 九星氣學;Nhị Thập Tứ Sơn | 二十四山 | #son;Thất Thập Nhị Long | 七十二龍;Bách Nhị Thập Phân Kim | 百二十分金;Thước Lỗ Ban | 魯班尺',
   ],
   [
     'Niên vận và hạn số',

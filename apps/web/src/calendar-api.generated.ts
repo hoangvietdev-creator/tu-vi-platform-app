@@ -84,6 +84,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts/research/liu-yao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateLiuYao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/charts/research/annual-stars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["calculateAnnualFlyingStars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charts/natal": {
         parameters: {
             query?: never;
@@ -290,6 +322,46 @@ export interface components {
                 nextAfter: string | null;
                 complete: boolean;
             };
+        };
+        LiuYaoResult: {
+            ruleVersion: string;
+            input: (6 | 7 | 8 | 9)[];
+            base: components["schemas"]["HexagramBoard"];
+            transformed: components["schemas"]["HexagramBoard"] | null;
+        };
+        HexagramBoard: {
+            number: number;
+            name: string;
+            han: string;
+            upper: string;
+            lower: string;
+            palace: string;
+            palaceElement: string;
+            rank: string;
+            worldLine: number;
+            responseLine: number;
+            code: string;
+            lines: {
+                position: number;
+                yang: boolean;
+                stem: string;
+                branch: string;
+                element: string;
+                relative: string;
+            }[];
+        };
+        AnnualStars: {
+            ruleVersion: string;
+            solarYear: number;
+            /** Format: date-time */
+            yearStarts: string;
+            centerStar: number;
+            /** @description Row-wise from southeast to northwest, south at the top. */
+            palaces: {
+                direction: string;
+                star: number;
+                name: string;
+            }[];
         };
         NatalRules: {
             version: string;
@@ -670,6 +742,64 @@ export interface operations {
                     "application/json": components["schemas"]["NatalRules"];
                 };
             };
+        };
+    };
+    calculateLiuYao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Six line values, from the bottom to the top. */
+                    lines: (6 | 7 | 8 | 9)[];
+                };
+            };
+        };
+        responses: {
+            /** @description Nạp Giáp, Bát Cung and Thế Ứng results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiuYaoResult"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+        };
+    };
+    calculateAnnualFlyingStars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    date: string;
+                    /** @example 12:00 */
+                    time: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Nine annual flying stars in Lo Shu positions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnualStars"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
         };
     };
     natalChart: {

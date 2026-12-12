@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import vn.tuviengine.bazi.BaziEngine;
 import vn.tuviengine.calendar.CalendarSearch;
 import vn.tuviengine.calendar.VietnameseCalendar;
 
@@ -23,5 +24,10 @@ public class TuviApplication {
     @Bean
     CalendarSearch calendarSearch(VietnameseCalendar calendar) {
         return new CalendarSearch(calendar);
+    }
+
+    @Bean
+    BaziEngine baziEngine(VietnameseCalendar calendar) {
+        return new BaziEngine(calendar);
     }
 }

@@ -55,6 +55,8 @@ class SecurityConfiguration {
                                                 "/api/v1/calendar/search",
                                                 "/api/v1/calendar/search/export",
                                                 "/api/v1/charts/natal",
+                                                "/api/v1/charts/research/liu-yao",
+                                                "/api/v1/charts/research/annual-stars",
                                                 "/api/v1/charts/search",
                                                 "/api/v1/charts/search/export",
                                                 "/api/v1/charts/score",

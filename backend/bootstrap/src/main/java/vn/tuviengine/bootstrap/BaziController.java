@@ -8,7 +8,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import vn.tuviengine.bazi.BaziEngine;
-import vn.tuviengine.calendar.VietnameseCalendar;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -18,8 +17,8 @@ import java.time.LocalTime;
 class BaziController {
     private final BaziEngine engine;
 
-    BaziController(VietnameseCalendar calendar) {
-        engine = new BaziEngine(calendar);
+    BaziController(BaziEngine engine) {
+        this.engine = engine;
     }
 
     @PostMapping

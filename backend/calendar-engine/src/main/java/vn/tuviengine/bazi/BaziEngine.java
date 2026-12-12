@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.IntStream;
 
@@ -67,6 +68,7 @@ public final class BaziEngine {
     private final VietnameseCalendar calendar;
     private final List<Term> terms;
     private final long[] starts;
+    private final Map<Integer, Instant> startOfSpring;
 
     public BaziEngine(VietnameseCalendar calendar) {
         this.calendar = calendar;
@@ -82,11 +84,33 @@ public final class BaziEngine {
             throw new IllegalStateException("Cannot read solar term data", exception);
         }
         starts = terms.stream().mapToLong(term -> term.instant().getEpochSecond()).toArray();
+        startOfSpring =
+                terms.stream()
+                        .filter(term -> term.month() == 1)
+                        .collect(
+                                java.util.stream.Collectors.toUnmodifiableMap(
+                                        Term::year, Term::instant));
         for (int index = 1; index < starts.length; index++) {
             if (starts[index] <= starts[index - 1])
                 throw new IllegalStateException("Unordered solar term data");
         }
     }
+
+    public SpringYear solarYear(LocalDate date, LocalTime time) {
+        VietnameseCalendar.requireSupported(date);
+        int civilYear = date.getYear();
+        Instant boundary = startOfSpring.get(civilYear);
+        Instant moment = date.atTime(time).toInstant(VietnameseCalendar.UTC_PLUS_SEVEN);
+        if (Math.abs(moment.getEpochSecond() - boundary.getEpochSecond()) <= BOUNDARY_SECONDS) {
+            throw new IllegalArgumentException(
+                    "Thời điểm nằm trong vùng sai số ±60 giây quanh Lập Xuân.");
+        }
+        return moment.isBefore(boundary)
+                ? new SpringYear(civilYear - 1, startOfSpring.get(civilYear - 1))
+                : new SpringYear(civilYear, boundary);
+    }
+
+    public record SpringYear(int year, Instant beginsAt) {}
 
     public Result calculate(LocalDate date, LocalTime time) {
         return calculate(date, time, null);

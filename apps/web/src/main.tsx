@@ -18,6 +18,8 @@ import { BaziScreen, BoneWeightScreen } from './Calculations'
 import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
 import { ChatScreen } from './Chat'
 import { AdminScreen, WalletScreen } from './Platform'
+import { AnnualStarsScreen, LiuYaoScreen, ResearchScreen } from './Research'
+import './research.css'
 import { EasternReference, EasternSystems } from './EasternSystems'
 import { AccountScreen, SignInScreen } from './Account'
 import { useAccount, usePreferences } from './account-api'
@@ -99,6 +101,7 @@ const navigation: { label: string; pages: NavPage[] }[] = [
     label: 'TRI THỨC',
     pages: [
       { label: 'Danh mục tinh diệu', icon: 'constellation', url: '/tinh-dieu' },
+      { label: 'Phòng nghiên cứu', icon: 'book', url: '/nghien-cuu' },
       { label: 'Thuật số phương Đông', icon: 'compass', url: '/thuat-so' },
       { label: 'Nguồn tham khảo', icon: 'book', url: '/nguon' },
     ],
@@ -197,9 +200,14 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
 
   const routeTitle =
     navigation.flatMap((group) => group.pages).find((page) => page.url === pathname)?.label ??
-    ({ '/tai-khoan': 'Tài khoản', '/xuat-du-lieu': 'In PDF', '/vi': 'Ví', '/quan-tri': 'Quản trị' }[
-      pathname
-    ] ||
+    ({
+      '/tai-khoan': 'Tài khoản',
+      '/xuat-du-lieu': 'In PDF',
+      '/vi': 'Ví',
+      '/quan-tri': 'Quản trị',
+      '/luc-hao': 'Lục Hào Nạp Giáp',
+      '/huyen-khong': 'Huyền Không Phi Tinh năm',
+    }[pathname] ||
       'TuVi Engine')
   const accountName = account?.displayName || account?.username
   const preferences = usePreferences(account?.username)
@@ -374,6 +382,9 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             <Route path="/tinh-dieu" element={<StarCatalog />} />
             <Route path="/nguon" element={<Sources />} />
             <Route path="/thuat-so" element={<EasternSystems />} />
+            <Route path="/nghien-cuu" element={<ResearchScreen />} />
+            <Route path="/luc-hao" element={<LiuYaoScreen />} />
+            <Route path="/huyen-khong" element={<AnnualStarsScreen />} />
             <Route
               path="*"
               element={
