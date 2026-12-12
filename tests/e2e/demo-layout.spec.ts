@@ -117,7 +117,9 @@ test('aligns four real calculation results in the comparison workspace', async (
     { records: charts, owner: process.env.TUVI_E2E_USERNAME },
   )
   await page.goto('/so-sanh')
-  for (const choice of await page.getByRole('checkbox').all()) await choice.check()
+  const choices = page.getByRole('checkbox')
+  await expect(choices).toHaveCount(4)
+  for (const choice of await choices.all()) await choice.check()
   const sheets = page.locator('.comparison-grid .branch-chart')
   await expect(sheets).toHaveCount(4)
   for (const width of [1440, 1024, 390]) {
