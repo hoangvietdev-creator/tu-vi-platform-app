@@ -156,12 +156,16 @@ test('publishes and withdraws consent for three accounts, and recalls only the s
     await alice!.getByLabel('Tin nhắn', { exact: true }).fill('Tin nhắn thứ hai')
     await alice!.getByRole('button', { name: 'Gửi', exact: true }).click()
     await expect(bob!.getByRole('log')).toContainText('Tin nhắn thứ hai')
-    await alice!
+    const sentMessage = alice!
       .getByRole('log')
       .locator('.message-out')
-      .last()
-      .getByRole('button', { name: 'Thu hồi' })
-      .click()
+      .filter({ hasText: 'Tin nhắn thứ hai' })
+    await expect(sentMessage).toBeVisible()
+    const retraction = alice!.waitForResponse(
+      (response) => response.url().endsWith('/api/v1/chat/retract') && response.request().method() === 'POST',
+    )
+    await sentMessage.getByRole('button', { name: 'Thu hồi' }).click()
+    expect((await retraction).status()).toBe(204)
     await expect(bob!.getByRole('log')).toContainText('Tin nhắn đã được thu hồi')
     await bob!.reload()
     await expect(bob!.getByRole('log')).toContainText('Tin nhắn đã được thu hồi')
