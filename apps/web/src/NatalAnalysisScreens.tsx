@@ -1,3 +1,4 @@
+import { HourInput } from './DateFields'
 import { stems } from './annual-rules'
 import { SearchExport } from './SearchExport'
 import { useEffect, useRef, useState } from 'react'
@@ -225,24 +226,22 @@ export function ConditionFields({
           </select>
         </label>
       )}
-      {ranking ? (
+      {(ranking || weighted) && (
         <label>
           Trọng số <output>{weight}</output>
           <input
+            aria-label="Trọng số"
             name={`weight-${index}`}
             type="range"
-            min="1"
-            max="100"
+            min={ranking ? 1 : -100}
+            max={100}
             value={weight}
-            onChange={(event) => setWeight(Number(event.target.value))}
+            onChange={(event) => {
+              const next = Number(event.target.value)
+              setWeight(next || (weight < 0 ? 1 : -1))
+            }}
           />
         </label>
-      ) : (
-        weighted && (
-          <label>
-            Trọng số <input name={`weight-${index}`} type="number" min="-100" max="100" required />
-          </label>
-        )
       )}
     </fieldset>
   )
@@ -304,8 +303,8 @@ export function ChartSearchScreen() {
       grouped.set(row.group, [...(grouped.get(row.group) ?? []), index])
       if (row.required) required.push(index)
     })
-    if (conditions.length > 48) {
-      setFeedback('Giới hạn 48 điều kiện. Hãy bỏ bớt điều kiện trước khi truy xuất.')
+    if (conditions.length > 128) {
+      setFeedback('Giới hạn 128 điều kiện. Hãy bỏ bớt điều kiện trước khi truy xuất.')
       return
     }
     const next: ChartQuery = {
@@ -696,7 +695,7 @@ export function ScoringScreen() {
             )}
             <label>
               Giờ sinh
-              <input name="time" type="time" required defaultValue={birth?.time} />
+              <HourInput required defaultValue={birth?.time} />
             </label>
             <label>
               Giới tính

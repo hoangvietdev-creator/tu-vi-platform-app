@@ -3,9 +3,10 @@ import type { MouseEvent } from 'react'
 import { branches } from './api'
 import { starGroups } from './catalog'
 import { Chart } from './Chart'
+import { starPhase } from './chart-tradition'
 import type { ChartQuery, Condition, Kind, Rules } from './natal'
 
-type Section = 'PALACE' | 'STARS' | 'LIFE_STAGE' | 'BORDER'
+type Section = 'PALACE' | 'MAJORS' | 'AUXILIARY' | 'LIFE_STAGE' | 'BORDER'
 export interface SheetRow {
   condition: Condition
   group: string
@@ -105,7 +106,8 @@ export function SheetSearchEditor({
   const group =
     rows.find(
       (row) =>
-        row.condition.branch === branch && !['LIFE_STAGE', 'TUAN', 'TRIET'].includes(row.condition.kind),
+        row.condition.branch === branch &&
+        !['PALACE', 'LIFE_STAGE', 'TUAN', 'TRIET'].includes(row.condition.kind),
     )?.group ?? `branch-${branch}`
   const required = rows.some((row) => row.condition.branch === branch && row.group === group && row.required)
   const selected = rows.filter((row) => row.condition.branch === branch)
@@ -138,10 +140,29 @@ export function SheetSearchEditor({
       required: mandatory,
     }
   }
-  function place(kind: Kind, value: string | null) {
-    const remaining = rows.filter(({ condition }) => condition.branch !== branch || condition.kind !== kind)
-    onChange(value ? [...remaining, newRow(branch, kind, value)] : remaining)
+  function setPalaceRing(value: string) {
+    const remaining = rows.filter(({ condition }) => condition.kind !== 'PALACE')
+    onChange(value ? [...remaining, newRow(branch, 'PALACE', value, null, 'palace-circle', true)] : remaining)
   }
+
+  function palaceAt(target: number) {
+    const anchors = rows.filter(
+      ({ condition }) =>
+        condition.kind === 'PALACE' && condition.branch != null && !condition.negate && condition.value,
+    )
+    const origin = anchors[0]?.condition
+    if (!origin || origin.branch == null) return null
+    const life = mod(origin.branch - rules.palaces.indexOf(origin.value ?? ''))
+    if (
+      anchors.some(
+        ({ condition }) => mod(condition.branch! - rules.palaces.indexOf(condition.value ?? '')) !== life,
+      )
+    ) {
+      return anchors.find(({ condition }) => condition.branch === target)?.condition.value
+    }
+    return rules.palaces[mod(target - life)]
+  }
+
   function setRing(next: Cycle | null) {
     const remaining = rows.filter(({ condition }) => condition.kind !== 'LIFE_STAGE')
     const other = next ? mod(next.branch + 1) : 0
@@ -179,7 +200,7 @@ export function SheetSearchEditor({
   function addStar(value: string) {
     if (
       !value ||
-      rows.length >= 48 ||
+      rows.length >= 128 ||
       rows.some(
         ({ condition }) => condition.kind === 'STAR' && !condition.negate && condition.value === value,
       )
@@ -196,7 +217,7 @@ export function SheetSearchEditor({
   const stars = selected.filter(({ condition }) => condition.kind === 'STAR')
   const noMajor = selected.some(({ condition }) => condition.kind === 'EMPTY_MAJOR')
   const majorCount = stars.filter(({ condition }) => majors.has(condition.value ?? '')).length
-  const palace = selected.find(({ condition }) => condition.kind === 'PALACE')?.condition.value
+  const palace = palaceAt(branch)
   const unavailable = new Set(
     rows
       .filter(({ condition }) => condition.kind === 'STAR' && !condition.negate)
@@ -204,16 +225,33 @@ export function SheetSearchEditor({
   )
   const compatible = rows.filter((row) => mode === 'ALL' || row.required || row.group === group)
   const layouts = Object.entries(rules.majorLayouts ?? {})
-  const positions = Array.from({ length: 12 }, (_, index) => index).filter((anchor) =>
-    compatible.every(({ condition }) => {
-      if (condition.branch == null || condition.negate) return true
-      const star = condition.value && rules.majorLayouts?.[condition.value]
-      if (condition.kind === 'STAR' && star) return star[anchor] === condition.branch
-      if (condition.kind === 'EMPTY_MAJOR')
-        return layouts.every(([, targets]) => targets[anchor] !== condition.branch)
-      return true
-    }),
-  )
+  function matchingPositions(eligible: SheetRow[]) {
+    return Array.from({ length: 12 }, (_, index) => index).filter((anchor) =>
+      eligible.every(({ condition }) => {
+        if (condition.branch == null || condition.negate) return true
+        const star = condition.value && rules.majorLayouts?.[condition.value]
+        if (condition.kind === 'STAR' && star) {
+          return (
+            star[anchor] === condition.branch &&
+            (!condition.dignity ||
+              rules.majorDignities?.[condition.value!]?.[condition.branch] === condition.dignity)
+          )
+        }
+        if (condition.kind === 'EMPTY_MAJOR')
+          return layouts.every(([, targets]) => targets[anchor] !== condition.branch)
+        return true
+      }),
+    )
+  }
+  const positions = matchingPositions(compatible)
+  const canBeEmpty = matchingPositions(
+    compatible.filter(({ condition }) => condition.branch !== branch || !majors.has(condition.value ?? '')),
+  ).some((anchor) => layouts.every(([, places]) => places[anchor] !== branch))
+  const projected = matchingPositions(rows)
+  const majorAnchor = projected.length === 1 ? projected[0] : undefined
+  const majorPanel = active?.section === 'MAJORS'
+  const starPanel = majorPanel || active?.section === 'AUXILIARY'
+  const shownStars = stars.filter(({ condition }) => majors.has(condition.value ?? '') === majorPanel)
   const ratedMajor = rules.majorDignities?.[major]?.[branch]
   const ratingOptions =
     major && ratedMajor !== undefined ? (ratedMajor === '.' ? [] : [ratedMajor]) : ['M', 'V', 'Đ', 'B', 'H']
@@ -240,31 +278,64 @@ export function SheetSearchEditor({
   return (
     <>
       <Chart
-        branchHeader={(index) =>
-          question(
-            index,
-            'PALACE',
-            'Chọn tên cung',
-            rows.find(({ condition }) => condition.kind === 'PALACE' && condition.branch === index)?.condition
-              .value,
-          )
-        }
+        branchHeader={(index) => question(index, 'PALACE', 'Chọn tên cung', palaceAt(index))}
         highlight={active ? [branch] : []}
         branchContent={(index) => {
           const data = rows.filter(({ condition }) => condition.branch === index)
           const stars = data.filter(
             ({ condition }) => condition.kind === 'STAR' || condition.kind === 'EMPTY_MAJOR',
           )
+          const explicit = stars.filter(
+            ({ condition }) => majors.has(condition.value ?? '') || condition.kind === 'EMPTY_MAJOR',
+          )
+          const inferred =
+            majorAnchor === undefined
+              ? []
+              : layouts.filter(
+                  ([name, layout]) =>
+                    layout[majorAnchor] === index &&
+                    !explicit.some(({ condition }) => condition.value === name),
+                )
+          const secondary = stars.filter(
+            ({ condition }) => condition.kind === 'STAR' && !majors.has(condition.value ?? ''),
+          )
           return (
             <div className="sheet-search-cell">
               <div className="sheet-search-stars">
-                {question(index, 'STARS', 'Chọn chính tinh và phụ tinh')}
-                {stars.length > 0 && (
+                {question(index, 'MAJORS', 'Chọn chính tinh')}
+                <ul className="branch-selections">
+                  {explicit.map(({ condition }) => (
+                    <li
+                      key={condition.value ?? 'empty'}
+                      data-major
+                      data-phase={starPhase(condition.value ?? '')}
+                    >
+                      {condition.negate && '¬ '}
+                      {condition.value || labels[condition.kind]}
+                      {condition.dignity ? ` (${condition.dignity})` : ''}
+                    </li>
+                  ))}
+                  {inferred.map(([name]) => (
+                    <li
+                      key={name}
+                      data-major
+                      data-phase={starPhase(name)}
+                      data-inferred
+                      title="Vị trí tự an theo vòng chính tinh"
+                    >
+                      {name}
+                    </li>
+                  ))}
+                  {majorAnchor !== undefined && !explicit.length && !inferred.length && (
+                    <li data-inferred>Vô Chính Diệu</li>
+                  )}
+                </ul>
+                {question(index, 'AUXILIARY', 'Chọn phụ tinh')}
+                {!!secondary.length && (
                   <ul className="branch-selections">
-                    {stars.map(({ condition }, item) => (
-                      <li key={item} data-major={majors.has(condition.value ?? '') || undefined}>
-                        {condition.negate && '¬ '}
-                        {condition.value || labels[condition.kind]}
+                    {secondary.map(({ condition }) => (
+                      <li key={condition.value} data-phase={starPhase(condition.value ?? '')}>
+                        {condition.value}
                         {condition.dignity ? ` (${condition.dignity})` : ''}
                       </li>
                     ))}
@@ -321,22 +392,11 @@ export function SheetSearchEditor({
               <>
                 <label>
                   Tên cung{' '}
-                  <select value={palace ?? ''} onChange={(event) => place('PALACE', event.target.value)}>
+                  <select value={palace ?? ''} onChange={(event) => setPalaceRing(event.target.value)}>
                     <option value="">Bất kỳ</option>
-                    {rules.palaces
-                      .filter(
-                        (name) =>
-                          !rows.some(
-                            ({ condition }) =>
-                              condition.kind === 'PALACE' &&
-                              !condition.negate &&
-                              condition.branch !== branch &&
-                              condition.value === name,
-                          ),
-                      )
-                      .map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
+                    {rules.palaces.map((name) => (
+                      <option key={name}>{name}</option>
+                    ))}
                   </select>
                 </label>
                 <label className="check-label">
@@ -360,89 +420,95 @@ export function SheetSearchEditor({
                 </label>
               </>
             )}
-            {active.section === 'STARS' && (
+            {starPanel && (
               <>
-                <label className="check-label">
-                  <input
-                    type="checkbox"
-                    checked={noMajor}
-                    onChange={(event) =>
-                      onChange(
-                        event.target.checked
-                          ? [
-                              ...rows.filter(
+                {majorPanel && (
+                  <label className="check-label">
+                    <input
+                      type="checkbox"
+                      checked={noMajor}
+                      disabled={!noMajor && !canBeEmpty}
+                      onChange={(event) =>
+                        onChange(
+                          event.target.checked
+                            ? [
+                                ...rows.filter(
+                                  ({ condition }) =>
+                                    condition.branch !== branch || !majors.has(condition.value ?? ''),
+                                ),
+                                newRow(branch, 'EMPTY_MAJOR', null),
+                              ]
+                            : rows.filter(
                                 ({ condition }) =>
-                                  condition.branch !== branch || !majors.has(condition.value ?? ''),
+                                  condition.branch !== branch || condition.kind !== 'EMPTY_MAJOR',
                               ),
-                              newRow(branch, 'EMPTY_MAJOR', null),
-                            ]
-                          : rows.filter(
-                              ({ condition }) =>
-                                condition.branch !== branch || condition.kind !== 'EMPTY_MAJOR',
-                            ),
-                      )
-                    }
-                  />{' '}
-                  Vô Chính Diệu
-                </label>
-                <label>
-                  Chính tinh{' '}
-                  <select
-                    value={major}
-                    disabled={noMajor || majorCount >= 2}
-                    onChange={(event) => {
-                      setMajor(event.target.value)
-                      setAuxiliary('')
-                      setDignity(null)
-                    }}
-                  >
-                    <option value="">Chọn chính tinh</option>
-                    {rules.stars
-                      .filter(
-                        (name) =>
-                          majors.has(name) &&
-                          !unavailable.has(name) &&
-                          (!rules.majorLayouts?.[name] ||
-                            positions.some((anchor) => rules.majorLayouts?.[name]?.[anchor] === branch)),
-                      )
-                      .map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                  </select>
-                </label>
-                <label>
-                  Phụ tinh{' '}
-                  <select
-                    value={auxiliary}
-                    onChange={(event) => {
-                      setAuxiliary(event.target.value)
-                      setMajor('')
-                      setDignity(null)
-                    }}
-                  >
-                    <option value="">Chọn phụ tinh</option>
-                    {starGroups.slice(1).map((item) => (
-                      <optgroup key={item.label} label={item.label}>
-                        {item.stars
-                          .filter(({ name }) => rules.stars.includes(name) && !unavailable.has(name))
-                          .map(({ name }) => (
-                            <option key={name}>{name}</option>
-                          ))}
-                      </optgroup>
-                    ))}
-                    <optgroup label="Sao bổ sung">
+                        )
+                      }
+                    />{' '}
+                    Vô Chính Diệu
+                  </label>
+                )}
+                {majorPanel ? (
+                  <label>
+                    Chính tinh{' '}
+                    <select
+                      value={major}
+                      disabled={noMajor || majorCount >= 2}
+                      onChange={(event) => {
+                        setMajor(event.target.value)
+                        setAuxiliary('')
+                        setDignity(null)
+                      }}
+                    >
+                      <option value="">Chọn chính tinh</option>
                       {rules.stars
                         .filter(
                           (name) =>
+                            majors.has(name) &&
                             !unavailable.has(name) &&
-                            !starGroups.some((item) => item.stars.some((star) => star.name === name)),
+                            (!rules.majorLayouts?.[name] ||
+                              positions.some((anchor) => rules.majorLayouts?.[name]?.[anchor] === branch)),
                         )
                         .map((name) => (
                           <option key={name}>{name}</option>
                         ))}
-                    </optgroup>
-                  </select>
-                </label>
+                    </select>
+                  </label>
+                ) : (
+                  <label>
+                    Phụ tinh{' '}
+                    <select
+                      value={auxiliary}
+                      onChange={(event) => {
+                        setAuxiliary(event.target.value)
+                        setMajor('')
+                        setDignity(null)
+                      }}
+                    >
+                      <option value="">Chọn phụ tinh</option>
+                      {starGroups.slice(1).map((item) => (
+                        <optgroup key={item.label} label={item.label}>
+                          {item.stars
+                            .filter(({ name }) => rules.stars.includes(name) && !unavailable.has(name))
+                            .map(({ name }) => (
+                              <option key={name}>{name}</option>
+                            ))}
+                        </optgroup>
+                      ))}
+                      <optgroup label="Sao bổ sung">
+                        {rules.stars
+                          .filter(
+                            (name) =>
+                              !unavailable.has(name) &&
+                              !starGroups.some((item) => item.stars.some((star) => star.name === name)),
+                          )
+                          .map((name) => (
+                            <option key={name}>{name}</option>
+                          ))}
+                      </optgroup>
+                    </select>
+                  </label>
+                )}
                 <label>
                   Độ sáng{' '}
                   <select
@@ -459,17 +525,40 @@ export function SheetSearchEditor({
                 <button
                   className="secondary-button"
                   type="button"
-                  disabled={!(major || auxiliary) || rows.length >= 48}
+                  disabled={!(major || auxiliary) || rows.length >= 128}
                   onClick={() => addStar(major || auxiliary)}
                 >
                   Thêm sao
                 </button>
-                {stars.map((row) => (
+                {shownStars.map((row) => (
                   <div className="sheet-star-entry" key={row.condition.value}>
-                    <span>
-                      {row.condition.value}
-                      {row.condition.dignity && ` (${row.condition.dignity})`}
-                    </span>
+                    <span data-phase={starPhase(row.condition.value ?? '')}>{row.condition.value}</span>
+                    {row.condition.value && ratings.has(row.condition.value) && (
+                      <select
+                        aria-label={`Độ sáng ${row.condition.value}`}
+                        value={row.condition.dignity ?? ''}
+                        onChange={(event) => {
+                          const next = (event.target.value || null) as Condition['dignity']
+                          onChange(
+                            rows.map((item) =>
+                              item === row
+                                ? { ...item, condition: { ...item.condition, dignity: next } }
+                                : item,
+                            ),
+                          )
+                        }}
+                      >
+                        <option value="">Bất kỳ</option>
+                        {(majorPanel
+                          ? [rules.majorDignities?.[row.condition.value]?.[branch]]
+                          : ['M', 'V', 'Đ', 'B', 'H']
+                        )
+                          .filter((state) => state && state !== '.')
+                          .map((state) => (
+                            <option key={state}>{state}</option>
+                          ))}
+                      </select>
+                    )}
                     <button
                       type="button"
                       className="secondary-button"
@@ -535,7 +624,7 @@ export function SheetSearchEditor({
                 ))}
               </>
             )}
-            {(active.section === 'PALACE' || active.section === 'STARS') && (
+            {(active.section === 'PALACE' || starPanel) && (
               <>
                 <label>
                   Nhóm khớp{' '}
@@ -545,7 +634,9 @@ export function SheetSearchEditor({
                       const nextGroup = event.target.value || `branch-${branch}`
                       onChange(
                         rows.map((item) =>
-                          item.condition.branch === branch && item.group === group
+                          item.condition.branch === branch &&
+                          item.group === group &&
+                          item.condition.kind !== 'PALACE'
                             ? { ...item, group: nextGroup }
                             : item,
                         ),
@@ -567,7 +658,9 @@ export function SheetSearchEditor({
                     onChange={(event) =>
                       onChange(
                         rows.map((item) =>
-                          item.condition.branch === branch && item.group === group
+                          item.condition.branch === branch &&
+                          item.group === group &&
+                          item.condition.kind !== 'PALACE'
                             ? { ...item, required: event.target.checked }
                             : item,
                         ),

@@ -1,3 +1,4 @@
+import { selectBirthTime } from './birth-time'
 import { expect, test } from './session'
 
 test('keeps the chart positions, reduces motion and moves the page title to the compact bar', async ({
@@ -39,8 +40,8 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
   await page.setViewportSize({ width: 320, height: 760 })
   await page.goto('/')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('1998-06-15')
-  await page.getByLabel('Giờ sinh', { exact: true }).fill('0110')
-  await expect(page.getByLabel('Giờ sinh', { exact: true })).toHaveValue('01:10')
+  await selectBirthTime(page, '0110')
+  await expect(page.locator('input[name=time]')).toHaveValue('01:10')
   await page.getByLabel('Họ tên', { exact: true }).fill('Nguyễn Thảo')
   await page.getByLabel('Giới tính').selectOption('MALE')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
@@ -51,7 +52,28 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
   await expect(area.locator('.chart-center')).toContainText('Chủ mệnh')
   await expect(area.locator('.chart-center')).toContainText('Chủ thân')
   await expect(area.locator('.chart-center')).toContainText('Lai nhân cung')
-  await expect(area.locator('.chart-center')).toHaveCSS('background-color', 'rgb(255, 254, 253)')
+  await expect(area.locator('.chart-scenery')).not.toHaveCSS('background-image', 'none')
+  const palette = await area.locator('.branch-cell').evaluateAll((cells) => {
+    function luminance(color: string) {
+      const channels = color.match(/\d+/g)!.map((channel) => {
+        const value = Number(channel) / 255
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+      })
+      return channels[0]! * 0.2126 + channels[1]! * 0.7152 + channels[2]! * 0.0722
+    }
+    return cells.map((cell) => {
+      const background = getComputedStyle(cell).backgroundColor
+      const contrast = [...cell.querySelectorAll('[data-phase]')].map((star) => {
+        const ink = luminance(getComputedStyle(star).color)
+        const paper = luminance(background)
+        return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)
+      })
+      return { element: cell.getAttribute('data-element'), background, contrast }
+    })
+  })
+  expect(new Set(palette.map((cell) => cell.element)).size).toBe(5)
+  expect(new Set(palette.map((cell) => cell.background)).size).toBe(5)
+  expect(Math.min(...palette.flatMap((cell) => cell.contrast))).toBeGreaterThan(4.5)
   await expect(page.getByText('Chú thích lá số')).toBeVisible()
   await expect(page.getByRole('slider', { name: 'Chiều cao ô cung' })).toHaveCount(0)
   for (const width of [320, 390, 768, 1440]) {

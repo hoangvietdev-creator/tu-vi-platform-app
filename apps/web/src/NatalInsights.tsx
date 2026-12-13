@@ -1,3 +1,4 @@
+import { majorStarsForReading } from './chart-tradition'
 import { useQuery } from '@tanstack/react-query'
 import { BaziTable, BoneWeightTable, calculate } from './Calculations'
 import { AnnualResults, currentVietnamYear } from './Annual'
@@ -17,10 +18,14 @@ const dignityPoints = { M: 10, V: 8, Đ: 6, B: 4, H: 2 }
 export function NatalRadar({ chart }: { chart: NatalChart }) {
   const scores = axes.map((axis) => {
     const palace = chart.palaces.find((palace) => palace.palaceIndex === axis.palace)
-    const stars = palace?.stars.filter((star) => star.group === 'major') ?? []
-    const votes = stars.flatMap((star) => (star.dignity ? [dignityPoints[star.dignity]] : []))
+    const { stars, borrowed } = palace
+      ? majorStarsForReading(chart, palace.branch)
+      : { stars: [], borrowed: false }
+    const votes = stars.flatMap((star) =>
+      star.dignity ? [dignityPoints[star.dignity] * (borrowed ? 0.7 : 1)] : [],
+    )
     const score = votes.length ? votes.reduce((sum, value) => sum + value, 0) / votes.length : null
-    return { ...axis, stars, votes, score }
+    return { ...axis, stars, borrowed, score }
   })
   const assessed = scores.flatMap((axis) => (axis.score === null ? [] : [axis.score]))
   const average = assessed.length ? assessed.reduce((sum, score) => sum + score, 0) / assessed.length : null
@@ -69,7 +74,8 @@ export function NatalRadar({ chart }: { chart: NatalChart }) {
                   ) : (
                     <>
                       <meter aria-label={axis.name} value={axis.score} min={0} max={10} />
-                      <strong>{axis.score}/10</strong>
+                      <strong>{axis.score.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/10</strong>
+                      {axis.borrowed && <small>Mượn xung chiếu (70%)</small>}
                     </>
                   )}
                 </dd>

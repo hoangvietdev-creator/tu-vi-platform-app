@@ -140,7 +140,6 @@ export function ResearchScreen() {
           </section>
         ))}
       </div>
-      <NavLink to="/thuat-so">Danh mục 85 hạng mục</NavLink>
     </section>
   )
 }

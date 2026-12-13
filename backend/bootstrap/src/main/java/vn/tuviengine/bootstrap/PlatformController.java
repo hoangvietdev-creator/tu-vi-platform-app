@@ -12,31 +12,17 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import java.sql.Timestamp;
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @Profile("storage")
 @RequestMapping("/api/v1/chat")
 class PlatformController {
-    private final WalletService wallet;
     private final AccountState accounts;
     private final JdbcClient db;
 
-    PlatformController(WalletService wallet, AccountState accounts, JdbcClient db) {
-        this.wallet = wallet;
+    PlatformController(AccountState accounts, JdbcClient db) {
         this.accounts = accounts;
         this.db = db;
-    }
-
-    @GetMapping("/wallet")
-    ResponseEntity<WalletService.Wallet> wallet(Principal user) {
-        return noStore(wallet.snapshot(user.getName()));
-    }
-
-    @PostMapping("/wallet/orders")
-    ResponseEntity<WalletService.Order> create(
-            Principal user, @RequestBody WalletService.OrderInput input) {
-        return noStore(wallet.create(user.getName(), input));
     }
 
     @GetMapping("/admin/accounts")
@@ -78,19 +64,6 @@ class PlatformController {
                     HttpStatus.CONFLICT,
                     "Tài khoản không thể thay đổi hoặc đã ở trạng thái yêu cầu.");
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
-    }
-
-    @GetMapping("/admin/orders")
-    ResponseEntity<List<WalletService.Order>> orders(Principal user) {
-        requireAdmin(user);
-        return noStore(wallet.orders());
-    }
-
-    @PostMapping("/admin/orders/{id}")
-    ResponseEntity<WalletService.Order> decide(
-            Principal user, @PathVariable UUID id, @RequestBody WalletService.Decision input) {
-        requireAdmin(user);
-        return noStore(wallet.decide(user.getName(), id, input));
     }
 
     @GetMapping("/admin/knowledge")

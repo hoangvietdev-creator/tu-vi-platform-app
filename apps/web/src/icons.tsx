@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 
 const icons: Record<string, ReactNode> = {
-  wallet: <path d="M3 6h15a2 2 0 0 1 2 2v12H5a2 2 0 0 1-2-2V6Zm0 0 13-3v3m5 5h-6a2 2 0 0 0 0 4h6m-5-2h.01" />,
   shield: <path d="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6l8-3Zm-3 9 2 2 4-4" />,
   print: <path d="M7 8V3h10v5M7 17H4V8h16v9h-3m-10-4h10v8H7Zm1-2h.01" />,
   directory: <path d="M5 4h14v16H5zM3 8h4m-4 8h4m4-4a2 2 0 1 0 4 0 2 2 0 0 0-4 0Zm-1 5c1-2 5-2 6 0" />,

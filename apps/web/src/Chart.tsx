@@ -1,11 +1,17 @@
+import { useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { LookupResult } from './api'
 import { branches, dateLabel, intervalLabel, lunarLabel } from './api'
 import { Zodiac } from './icons'
-import { chartMasters, phaseFromNapAm } from './chart-tradition'
+import {
+  chartMasters,
+  majorStarsForReading,
+  oppositeBranch,
+  phaseFromNapAm,
+  starPhase,
+} from './chart-tradition'
 import { useText } from './language'
 import { currentVietnamYear } from './annual-rules'
-import phases from './star-phases.json'
 import { normalizeName, starColor, starGroups } from './catalog'
 import { genderLabel, palaceNames } from './natal'
 import type { Boundary, NatalChart, Star, Transit } from './natal'
@@ -71,6 +77,23 @@ export function ChartLegend() {
           </dd>
         </div>
         <div>
+          <dt>Nền cung theo địa chi</dt>
+          <dd>
+            {[
+              ['wood', 'Mộc'],
+              ['fire', 'Hỏa'],
+              ['earth', 'Thổ'],
+              ['metal', 'Kim'],
+              ['water', 'Thủy'],
+            ].map(([element, label]) => (
+              <span key={element}>
+                <i className="star-swatch branch-swatch" data-element={element} aria-hidden="true" />
+                {label}
+              </span>
+            ))}
+          </dd>
+        </div>
+        <div>
           <dt>{t('Âm dương')}</dt>
           <dd>
             <span>
@@ -86,6 +109,13 @@ export function ChartLegend() {
           <dd>Chính tinh ở giữa, phụ tinh ở dưới. Dòng cuối ghi tuổi bắt đầu đại hạn và vòng Trường Sinh.</dd>
         </div>
         <div>
+          <dt>Tam Phương Tứ Chính</dt>
+          <dd>
+            Rê chuột, chạm hoặc đặt tiêu điểm vào một cung. Nét đỏ đứt nối cung xung chiếu. Tam giác xanh nối
+            ba cung tam hợp. Vô Chính Diệu mượn các chính tinh hiện có ở cung đối diện với 70% điểm độ sáng.
+          </dd>
+        </div>
+        <div>
           <dt>Tuần · Triệt</dt>
           <dd>Nhãn trên đường kẻ đánh dấu hai cung liền kề cùng chịu tác động.</dd>
         </div>
@@ -96,7 +126,7 @@ export function ChartLegend() {
 
 function StarName({ star }: { star: Star }) {
   const token = normalizeName(star.name).replaceAll(' ', '-')
-  const phase = (phases as Record<string, string>)[token]
+  const phase = starPhase(star.name)
   return (
     <span
       className={star.group === 'major' ? 'major-star' : undefined}
@@ -138,6 +168,31 @@ function BorderLabel({ pair, names }: { pair: Boundary; names: string[] }) {
   )
 }
 
+function aspectPoint(branch: number) {
+  const [row = 0, col = 0] = positions[branch] ?? []
+  const project = (coordinate: number) => Math.min(200, Math.max(0, (coordinate - 0.5) * 100))
+  return [project(col), project(row)] as const
+}
+
+function ChartAspects({ branch }: { branch: number }) {
+  const opposite = oppositeBranch(branch)
+  const first = aspectPoint(branch)
+  const last = aspectPoint(opposite)
+  const triangle = [branch, (branch + 4) % 12, (branch + 8) % 12]
+  return (
+    <svg
+      className="chart-aspects"
+      viewBox="0 0 200 200"
+      preserveAspectRatio="none"
+      role="img"
+      aria-label={`${branches[branch]} xung chiếu ${branches[opposite]}. Tam hợp ${triangle.map((item) => branches[item]).join(', ')}.`}
+    >
+      <polygon points={triangle.map((item) => aspectPoint(item).join(',')).join(' ')} />
+      <line x1={first[0]} y1={first[1]} x2={last[0]} y2={last[1]} />
+    </svg>
+  )
+}
+
 export function Chart({
   result,
   chart,
@@ -166,6 +221,10 @@ export function Chart({
   centerContent?: ReactNode
 }) {
   const t = useText()
+  const [pointerBranch, setPointerBranch] = useState<number>()
+  const [focusedBranch, setFocusedBranch] = useState<number>()
+  const [tappedBranch, setTappedBranch] = useState<number>()
+  const inspected = pointerBranch ?? focusedBranch ?? tappedBranch
   const hour = result?.interval
   const year = forecastYear ? Number(forecastYear) : currentVietnamYear()
   const age = result ? year - result.day.lunarDate.year + 1 : 0
@@ -198,11 +257,36 @@ export function Chart({
           <div className={`branch-chart${chart ? ' populated-chart' : ''}`}>
             {chartOrder.map((index) => {
               const palace = chart?.palaces[index]
+              const reading = chart && showNatal ? majorStarsForReading(chart, index) : null
               return (
                 <div
                   key={index}
                   data-element={elements[index]}
                   data-branch={index}
+                  tabIndex={palace ? 0 : undefined}
+                  onPointerEnter={(event) => {
+                    if (palace && event.pointerType !== 'touch') setPointerBranch(index)
+                  }}
+                  onPointerLeave={() => setPointerBranch(undefined)}
+                  onPointerUp={(event) => {
+                    if (palace && event.pointerType === 'touch') {
+                      setFocusedBranch(undefined)
+                      setTappedBranch((current) => (current === index ? undefined : index))
+                    }
+                  }}
+                  onFocus={() => palace && setFocusedBranch(index)}
+                  onBlur={() => setFocusedBranch(undefined)}
+                  data-aspect={
+                    inspected !== undefined && palace
+                      ? index === inspected
+                        ? 'origin'
+                        : index === oppositeBranch(inspected)
+                          ? 'opposite'
+                          : (index - inspected) % 4 === 0
+                            ? 'trine'
+                            : undefined
+                      : undefined
+                  }
                   className={
                     'branch-cell' +
                     ((!chart && index === hour?.hourCanChi.branch) || highlight.includes(index)
@@ -241,6 +325,17 @@ export function Chart({
                           palace.stars
                             .filter((star) => star.group === 'major')
                             .map((star) => <StarName key={star.name} star={star} />)}
+                        {reading?.borrowed && (
+                          <span
+                            className="borrowed-stars"
+                            title="Khi luận độ sáng, dùng 70% điểm của sao xung chiếu"
+                          >
+                            Vô Chính Diệu
+                            {reading.stars.length > 0 && (
+                              <small>{reading.stars.map((star) => star.name).join(' · ')}</small>
+                            )}
+                          </span>
+                        )}
                       </div>
                       <div className="aux-stars">
                         {showNatal &&
@@ -253,7 +348,7 @@ export function Chart({
                             <span
                               className="transit-star"
                               key={star.name}
-                              style={{ color: `var(--star-${star.group})` }}
+                              data-phase={starPhase(star.name.replace(/^Lưu /, ''))}
                             >
                               {star.name}
                             </span>
@@ -273,6 +368,8 @@ export function Chart({
               )
             })}
             <div className="chart-center">
+              {chart && <div className="chart-scenery" aria-hidden="true" />}
+              {chart && inspected !== undefined && <ChartAspects branch={inspected} />}
               {result ? (
                 <div className="chart-inscription">
                   <div className="chart-inscription-header">

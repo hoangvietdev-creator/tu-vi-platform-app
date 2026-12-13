@@ -259,40 +259,11 @@ img.avatar {
   display: grid;
   gap: 14px;
 }
-.wallet-summary {
-  display: grid;
-  gap: 12px;
-}
-.wallet-summary strong {
-  display: block;
-  font-size: 28px;
-}
-.wallet-form {
-  display: grid;
-  gap: 8px;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
-  align-items: end;
-}
-.wallet-form label,
-.wallet-form input,
-.wallet-form select {
-  min-width: 0;
-}
 .platform-stack td > small,
 .platform-stack th > small {
   display: block;
   white-space: nowrap;
   font-weight: 400;
-}
-.order-actions {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  min-width: 170px;
-}
-.order-actions input {
-  flex: 1 1 120px;
-  width: auto;
 }
 .knowledge-layout ul {
   list-style: none;
@@ -371,14 +342,9 @@ img.avatar {
   font-size: 9px;
   align-self: start;
 }
-.chat-open,
 .chat-directory-link {
   padding: 9px 10px 0;
   display: block;
-}
-.chat-surface .chat-open {
-  display: grid;
-  margin-top: 10px;
 }
 .chat-directory-link {
   font-size: 11px;
@@ -435,7 +401,6 @@ img.avatar {
   background: var(--button);
   color: var(--button-text);
 }
-.chat-surface .message-out .chat-retract,
 .chat-surface .message-out small {
   color: inherit;
 }
@@ -568,9 +533,6 @@ img.avatar {
   .reference-layout,
   .systems-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .wallet-form {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .chat-surface .chat-layout {
     grid-template-columns: minmax(0, 1fr);

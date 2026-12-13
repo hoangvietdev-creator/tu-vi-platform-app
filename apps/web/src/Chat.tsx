@@ -1,20 +1,11 @@
 import { useText } from './language'
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { NavLink } from 'react-router'
 import { Icon } from './icons'
 import type { Contact } from './account-api'
-import {
-  accountKey,
-  getChat,
-  postChat,
-  useAccount,
-  usePreferences,
-  usernamePattern,
-  validUsername,
-} from './account-api'
+import { accountKey, getChat, postChat, useAccount, usePreferences, validUsername } from './account-api'
 
 interface Message {
   id: number
@@ -24,6 +15,7 @@ interface Message {
   sentAt: string
   revoked: boolean
   clientId: string | null
+  editedAt: string | null
 }
 
 interface Conversation extends Contact {
@@ -55,7 +47,13 @@ function ContactAvatar({ contact }: { contact: Contact }) {
 function mergeMessages(current: Message[], additions: Message[]) {
   const byId = new Map(current.map((message) => [message.id, message]))
   for (const message of additions) {
-    if (!byId.get(message.id)?.revoked) byId.set(message.id, message)
+    const previous = byId.get(message.id)
+    if (
+      !previous ||
+      (!previous.revoked && (message.revoked || (message.editedAt ?? '') >= (previous.editedAt ?? '')))
+    ) {
+      byId.set(message.id, message)
+    }
   }
   return [...byId.values()].sort((first, second) => first.id - second.id)
 }
@@ -87,6 +85,9 @@ export function ChatScreen() {
   const [messages, setMessages] = useState<Message[]>([])
   const [older, setOlder] = useState(false)
   const [draft, setDraft] = useState('')
+  const [editing, setEditing] = useState<{ id: number; text: string }>()
+  const [changing, setChanging] = useState(false)
+  const hidden = useRef(new Set<number>())
   const [sending, setSending] = useState(false)
   const pending = useRef<{ peer: string; text: string; clientId: string; timer: number } | null>(null)
   const retry = useRef<{ peer: string; text: string; clientId: string } | null>(null)
@@ -102,6 +103,7 @@ export function ChatScreen() {
 
   useEffect(() => {
     setMessages([])
+    setEditing(undefined)
     setOlder(false)
     if (!me) return
     const controller = new AbortController()
@@ -112,7 +114,12 @@ export function ChatScreen() {
       if (peer && peer !== me && validUsername(peer)) {
         void getChat<Message[]>('messages?peer=' + encodeURIComponent(peer), { signal: controller.signal })
           .then((recent) => {
-            setMessages((items) => mergeMessages(items, recent))
+            setMessages((items) =>
+              mergeMessages(
+                items,
+                recent.filter(({ id }) => !hidden.current.has(id)),
+              ),
+            )
             setOlder(recent.length === 50)
           })
           .catch((error) => {
@@ -132,7 +139,19 @@ export function ChatScreen() {
         load()
       }
       connection.onmessage = (event: MessageEvent<string>) => {
-        const message = JSON.parse(event.data) as Message | { error: string }
+        const message = JSON.parse(event.data) as
+          | Message
+          | { error: string }
+          | { hiddenId: number; peer: string }
+        if ('hiddenId' in message) {
+          hidden.current.add(message.hiddenId)
+          if (message.peer === peer) {
+            setMessages((items) => items.filter(({ id }) => id !== message.hiddenId))
+            setEditing((current) => (current?.id === message.hiddenId ? undefined : current))
+          }
+          void cache.invalidateQueries({ queryKey: ['conversations', me] })
+          return
+        }
         if ('error' in message) {
           clearTimeout(pending.current?.timer)
           pending.current = null
@@ -141,7 +160,8 @@ export function ChatScreen() {
           return
         }
         const partner = message.sender === me ? message.recipient : message.sender
-        if (partner === peer) setMessages((items) => mergeMessages(items, [message]))
+        if (partner === peer && !hidden.current.has(message.id))
+          setMessages((items) => mergeMessages(items, [message]))
         if (
           message.sender === me &&
           pending.current?.peer === partner &&
@@ -181,15 +201,33 @@ export function ChatScreen() {
     }
   }, [me, peer, cache])
 
-  function openContact(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const target = String(new FormData(event.currentTarget).get('peer')).trim().toLowerCase()
-    if (!validUsername(target) || target === me) {
-      setError('Nhập tên tài khoản của ứng viên khác.')
-      return
-    }
+  async function changeMessage(route: 'edit' | 'hide' | 'retract', message: Message, text?: string) {
+    setChanging(true)
     setError('')
-    setParams({ voi: target })
+    try {
+      if (route === 'edit') {
+        const updated = await postChat<Message>(route, { id: message.id, text })
+        if (new URLSearchParams(location.search).get('voi') === peer && !hidden.current.has(message.id)) {
+          setMessages((items) => mergeMessages(items, [updated]))
+        }
+      } else {
+        await postChat(route, { id: message.id })
+        if (route === 'hide') hidden.current.add(message.id)
+        if (new URLSearchParams(location.search).get('voi') === peer) {
+          setMessages((items) =>
+            route === 'hide'
+              ? items.filter(({ id }) => id !== message.id)
+              : mergeMessages(items, [{ ...message, revoked: true, body: '' }]),
+          )
+        }
+      }
+      setEditing((current) => (current?.id === message.id ? undefined : current))
+      void cache.invalidateQueries({ queryKey: contactsKey })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Chưa cập nhật được tin nhắn.')
+    } finally {
+      setChanging(false)
+    }
   }
 
   async function loadEarlier() {
@@ -200,7 +238,12 @@ export function ChatScreen() {
         'messages?peer=' + encodeURIComponent(peer) + '&before=' + messages[0]!.id,
       )
       if (new URLSearchParams(location.search).get('voi') !== peer) return
-      setMessages((items) => mergeMessages(items, earlier))
+      setMessages((items) =>
+        mergeMessages(
+          items,
+          earlier.filter(({ id }) => !hidden.current.has(id)),
+        ),
+      )
       setOlder(earlier.length === 50)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Không tải được tin cũ.')
@@ -271,15 +314,6 @@ export function ChatScreen() {
                   {contacts.error.message}
                 </p>
               )}
-              <form className="chat-open" onSubmit={openContact}>
-                <label>
-                  {t('Nhắn cho tài khoản')}
-                  <input name="peer" placeholder="ten_ung_vien" pattern={usernamePattern} required />
-                </label>
-                <button type="submit" className="secondary-button">
-                  {t('Mở cuộc trò chuyện')}
-                </button>
-              </form>
               <NavLink className="chat-directory-link" to="/ung-vien">
                 Tìm hồ sơ cho phép liên hệ
               </NavLink>
@@ -321,33 +355,68 @@ export function ChatScreen() {
                   <div ref={thread} className="chat-thread" role="log" aria-label="Nội dung trò chuyện">
                     {messages.map((message) => (
                       <div className={message.sender === me ? 'message-out' : undefined} key={message.id}>
-                        <span>{message.revoked ? 'Tin nhắn đã được thu hồi' : message.body}</span>
-                        <small>
-                          {new Date(message.sentAt).toLocaleString('vi-VN', {
-                            dateStyle: 'short',
-                            timeStyle: 'short',
-                          })}
-                        </small>
-                        {!message.revoked && message.sender === me && (
-                          <button
-                            type="button"
-                            className="chat-retract"
-                            onClick={async () => {
-                              setError('')
-                              try {
-                                await postChat('retract', { id: message.id })
-                                setMessages((items) =>
-                                  mergeMessages(items, [{ ...message, revoked: true, body: '' }]),
-                                )
-                              } catch (failure) {
-                                setError(
-                                  failure instanceof Error ? failure.message : 'Không thu hồi được tin nhắn.',
-                                )
-                              }
+                        {editing?.id === message.id && !message.revoked ? (
+                          <form
+                            className="message-editor"
+                            onSubmit={(event) => {
+                              event.preventDefault()
+                              void changeMessage('edit', message, editing.text)
                             }}
                           >
-                            {t('Thu hồi')}
-                          </button>
+                            <textarea
+                              aria-label="Nội dung chỉnh sửa"
+                              value={editing.text}
+                              maxLength={1000}
+                              required
+                              onChange={(event) => setEditing({ id: message.id, text: event.target.value })}
+                            />
+                            <div className="message-actions">
+                              <button type="submit" disabled={changing || !editing.text.trim()}>
+                                Lưu sửa
+                              </button>
+                              <button type="button" onClick={() => setEditing(undefined)}>
+                                Hủy
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <span>{message.revoked ? 'Tin nhắn đã được thu hồi' : message.body}</span>
+                            <small>
+                              {new Date(message.sentAt).toLocaleString('vi-VN', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })}
+                              {message.editedAt && !message.revoked && ' · Đã sửa'}
+                            </small>
+                            <div className="message-actions">
+                              {!message.revoked && message.sender === me && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={changing}
+                                    onClick={() => setEditing({ id: message.id, text: message.body })}
+                                  >
+                                    Sửa
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={changing}
+                                    onClick={() => void changeMessage('retract', message)}
+                                  >
+                                    {t('Thu hồi')}
+                                  </button>
+                                </>
+                              )}
+                              <button
+                                type="button"
+                                disabled={changing}
+                                onClick={() => void changeMessage('hide', message)}
+                              >
+                                Xóa phía tôi
+                              </button>
+                            </div>
+                          </>
                         )}
                       </div>
                     ))}
@@ -415,7 +484,7 @@ export function ChatScreen() {
                   )}
                 </>
               ) : (
-                <p className="chat-placeholder">Chọn cuộc trò chuyện hoặc nhập tên tài khoản để bắt đầu.</p>
+                <p className="chat-placeholder">Chọn một cuộc trò chuyện hoặc mở hồ sơ cho phép liên hệ.</p>
               )}
             </div>
           </div>

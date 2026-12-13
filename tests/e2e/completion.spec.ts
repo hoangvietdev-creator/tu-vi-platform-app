@@ -1,3 +1,4 @@
+import { selectBirthTime } from './birth-time'
 import { expect, test } from './session'
 import { readFile } from 'node:fs/promises'
 
@@ -23,10 +24,10 @@ test('applies the selected leap-month convention in the natal web form', async (
   await page.goto('/')
   await page.getByLabel('Loại lịch').selectOption('lunar')
   await page.getByLabel('Năm', { exact: true }).fill('2023')
-  await page.getByLabel('Tháng', { exact: true }).fill('2')
-  await page.getByLabel('Ngày', { exact: true }).fill('16')
+  await page.getByRole('combobox', { name: 'Tháng', exact: true }).selectOption('2')
+  await page.getByRole('combobox', { name: 'Ngày', exact: true }).selectOption('16')
   await page.getByLabel('Tháng nhuận', { exact: true }).check()
-  await page.getByLabel('Giờ sinh', { exact: true }).fill('12:00')
+  await selectBirthTime(page, '12:00')
   await page.getByRole('combobox', { name: 'Giới tính', exact: true }).selectOption('MALE')
   await page.getByLabel('Quy ước tháng nhuận').selectOption('SPLIT_AFTER_15')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()

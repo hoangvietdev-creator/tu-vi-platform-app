@@ -1,3 +1,4 @@
+import { selectBirthTime } from './birth-time'
 import { test, expect } from './session'
 
 test('submits the chart form to the calendar backend and shows the valid birth window', async ({ page }) => {
@@ -7,7 +8,7 @@ test('submits the chart form to the calendar backend and shows the valid birth w
   await page.getByLabel('Họ tên').fill('Khách kiểm thử')
   await page.getByLabel('Năm xem').fill('2026')
   await page.getByLabel('Ngày sinh', { exact: true }).fill('2023-03-22')
-  await page.getByLabel('Giờ sinh', { exact: true }).fill('23:30')
+  await selectBirthTime(page, '23:30')
   const request = page.waitForRequest('**/api/v1/calendar/lookup')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   expect((await request).postDataJSON()).toEqual({ date: '2023-03-22', time: '23:30' })
@@ -23,8 +24,8 @@ test('converts the selected leap lunar month back to Gregorian', async ({ page }
   await page.goto('/')
   await page.getByLabel('Loại lịch').selectOption('lunar')
   await page.getByLabel('Năm', { exact: true }).fill('2023')
-  await page.getByLabel('Tháng', { exact: true }).fill('2')
-  await page.getByLabel('Ngày', { exact: true }).fill('1')
+  await page.getByRole('combobox', { name: 'Tháng', exact: true }).selectOption('2')
+  await page.getByRole('combobox', { name: 'Ngày', exact: true }).selectOption('1')
   await page.getByLabel('Tháng nhuận', { exact: true }).check()
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await expect(page.locator('.chart-center')).toContainText('22/03/2023')
@@ -34,8 +35,8 @@ test('searches exact lunar conditions including regular and leap month', async (
   await page.goto('/truy-xuat')
   await page.getByLabel('Từ ngày', { exact: true }).fill('2023-01-01')
   await page.getByLabel('Đến ngày').fill('2023-12-31')
-  await page.getByLabel('Ngày âm', { exact: true }).fill('1')
-  await page.getByLabel('Tháng âm', { exact: true }).fill('2')
+  await page.getByRole('combobox', { name: 'Ngày âm', exact: true }).selectOption('1')
+  await page.getByRole('combobox', { name: 'Tháng âm', exact: true }).selectOption('2')
   await page.getByLabel('Khung giờ hiển thị').selectOption('0')
   await page.getByRole('button', { name: 'Tìm ngày' }).click()
   const rows = page.locator('tbody tr')

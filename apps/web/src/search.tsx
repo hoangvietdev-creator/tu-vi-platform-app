@@ -1,3 +1,4 @@
+import { CalendarNumberOptions } from './DateFields'
 import { SearchExport } from './SearchExport'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -98,25 +99,15 @@ export function CalendarSearchScreen() {
             </label>
             <label>
               Ngày âm
-              <input
-                name="lunarDay"
-                type="number"
-                defaultValue={restored?.lunarDay ?? ''}
-                min={1}
-                max={30}
-                placeholder="Tất cả"
-              />
+              <select name="lunarDay" defaultValue={restored?.lunarDay ?? ''}>
+                <CalendarNumberOptions max={30} placeholder="Tất cả" />
+              </select>
             </label>
             <label>
               Tháng âm
-              <input
-                name="lunarMonth"
-                type="number"
-                defaultValue={restored?.lunarMonth ?? ''}
-                min={1}
-                max={12}
-                placeholder="Tất cả"
-              />
+              <select name="lunarMonth" defaultValue={restored?.lunarMonth ?? ''}>
+                <CalendarNumberOptions max={12} placeholder="Tất cả" />
+              </select>
             </label>
             <label>
               Loại tháng

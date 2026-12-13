@@ -1,3 +1,5 @@
+import phases from './star-phases.json'
+import { normalizeName } from './catalog'
 import type { NatalChart } from './natal'
 import { palaceNames } from './natal'
 
@@ -38,3 +40,17 @@ export const phaseFromNapAm = (napAm?: string) =>
     Kim: 'metal',
     Thủy: 'water',
   })[napAm?.trim().split(/\s+/).at(-1) ?? '']
+
+export function starPhase(name: string) {
+  return (phases as Record<string, string>)[normalizeName(name).replaceAll(' ', '-')]
+}
+
+export const oppositeBranch = (branch: number) => (branch + 6) % 12
+
+export function majorStarsForReading(chart: NatalChart, branch: number) {
+  const palace = chart.palaces[branch]
+  const direct = palace?.stars.filter((star) => star.group === 'major') ?? []
+  if (direct.length) return { stars: direct, borrowed: false }
+  const opposite = chart.palaces[oppositeBranch(branch)]
+  return { stars: opposite?.stars.filter((star) => star.group === 'major') ?? [], borrowed: true }
+}

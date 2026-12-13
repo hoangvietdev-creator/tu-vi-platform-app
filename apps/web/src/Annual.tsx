@@ -19,6 +19,7 @@ import {
   minAnnualYear,
   starCycle,
   yearPair,
+  vanNienVersion,
 } from './annual-rules'
 
 export { currentVietnamYear } from './annual-rules'
@@ -78,7 +79,7 @@ export function AnnualResults({
               </tr>
               <tr>
                 <th scope="row">Vận niên</th>
-                <td>{result.fortune ?? 'Chưa có đối chiếu cho năm này'}</td>
+                <td>{result.fortune ?? 'Chưa sinh'}</td>
               </tr>
               <tr>
                 <th scope="row">Mạng</th>
@@ -357,7 +358,8 @@ export function ReferenceTables() {
         <p>
           Sáu trục lần lượt dùng Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu và Phúc Đức. Chính tinh có độ
           sáng dùng M = 10, V = 8, Đ = 6, B = 4, H = 2. Mỗi cung lấy trung bình các sao có dữ liệu. Tổng hợp
-          chỉ lấy trung bình các cung có điểm. Điểm tùy chỉnh được tính riêng theo trọng số nhập.
+          chỉ lấy trung bình các cung có điểm. Cung Vô Chính Diệu dùng 70% điểm của sao xung chiếu. Điểm tùy
+          chỉnh dùng trọng số đã chọn.
         </p>
       </section>
       <section className="panel search-panel search-results silk-panel">
@@ -365,6 +367,10 @@ export function ReferenceTables() {
         <p>
           Tuổi mụ bằng năm âm lịch xem trừ năm âm lịch sinh cộng một. Sao Cửu Diệu lặp theo chu kỳ chín. Niên
           hạn tra đúng bảng tuổi đã đối chiếu, kể cả các ô chứa hai tuổi.
+        </p>
+        <p>
+          Hóa Cầm Chưởng ({vanNienVersion}) lấy phần dư không âm của năm âm sinh trừ năm âm xem khi chia cho
+          12. Chỉ số 0 là Ngưu Hồi Sơn. Ứng dụng đổi năm tại Tết âm lịch.
         </p>
         <p>
           <a href="https://lichngaytot.com/tu-vi/cach-tinh-sao-han-hang-nam-304-200278.html">

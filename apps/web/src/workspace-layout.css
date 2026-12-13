@@ -211,23 +211,33 @@ main {
 .branch-cell {
   padding: clamp(4px, 1cqi, 11px);
   min-height: clamp(66px, 14cqi, 146px);
-  background: color-mix(in srgb, var(--chart-base) 93%, var(--branch-shade, #86664a));
+  background: linear-gradient(var(--branch-rule), var(--branch-rule)) top / 100% 2px no-repeat
+    var(--branch-paper);
   color: var(--chart-ink);
 }
 [data-element='wood'] {
-  --branch-shade: #3c7745;
+  --branch-paper: #dceedd;
+  --branch-rule: #4d805e;
 }
 [data-element='fire'] {
-  --branch-shade: #aa4533;
+  --branch-paper: #f8e1da;
+  --branch-rule: #af6252;
 }
 [data-element='water'] {
-  --branch-shade: #3c6fa3;
+  --branch-paper: #dbeaf7;
+  --branch-rule: #547e9f;
 }
 [data-element='metal'] {
-  --branch-shade: #727a80;
+  --branch-paper: #ebedf0;
+  --branch-rule: #7e8792;
 }
 [data-element='earth'] {
-  --branch-shade: #96702d;
+  --branch-paper: #f6e9cb;
+  --branch-rule: #9e7938;
+}
+.branch-swatch {
+  background: var(--branch-paper);
+  border: 1px solid var(--branch-rule);
 }
 .chart-corner {
   width: clamp(46px, 7cqi, 82px);

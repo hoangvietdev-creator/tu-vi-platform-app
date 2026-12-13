@@ -11,10 +11,15 @@ policies retain their own supported date range.
   [2024 published table](https://lichngaytot.com/tu-vi/bang-sao-han-nam-2024-304-222333.html).
   Nominal age is the viewing lunar year minus the birth lunar year plus one.
   No niên hạn is invented for an age absent from the table.
-- **Vận Niên.** The supplied 1978 male / 2024 Thố Lộng Nguyệt value is retained
-  as a reference fixture. Assignments outside that fixture require an
-  independently verified profile. The list of names is a catalog, not an
-  assignment rule.
+- **Vận Niên.** `HOA_CAM_CHUONG_V1` uses the rule and examples supplied from
+  *Thập niên 70 – Đoán mệnh sư*, section Hóa Cầm Chưởng. Compute
+  `floorMod(birthBranch - targetBranch, 12)` and start at Ngưu Hồi Sơn for 0.
+  Gender, time and heavenly stem are irrelevant to this step. The annual
+  overview uses Tết boundaries already established for the Vietnamese lunar
+  calendar. The supplied source does not resolve its year boundary, so Tết
+  is an app convention for this profile. The branch-only calculator is independent
+  of that convention. Fixtures include Giáp Thân 2004 viewed in Bính Ngọ 2026
+  and Mậu Ngọ 1978 viewed in Giáp Thìn 2024, both Thố Lộng Nguyệt.
 - **Relationships.** The nạp âm comparisons use the five-element generation and
   control cycles. Heavenly stems first check the five combining pairs and then
   their elements. Earthly branches check same branch, six clashes, three-way
@@ -27,21 +32,7 @@ policies retain their own supported date range.
 
 The six-axis chart is a custom presentation of the recorded major-star dignity
 in Quan Lộc, Tài Bạch, Phu Thê, Tật Ách, Phụ Mẫu and Phúc Đức. Each axis uses the mean of available
-dignities on an ordinal scale from 2 (Hãm) to 10 (Miếu). Axes without a rated
-major star are omitted from the average and marked in the legend. They are separate from the existing
+dignities on an ordinal scale from 2 (Hãm) to 10 (Miếu). A Vô Chính Diệu palace uses the available major stars of the opposite palace,
+with rated scores multiplied by 0.7 as a display convention. Axes without a
+usable rating are omitted from the average. They are separate from the existing
 user-defined weighted score and do not assert outcomes.
-
-
-## Eastern systems reference tools
-
-The 85-entry directory points to active tools when available and displays the
-remaining study entries with their Hán names. `TuVi eastern-reference@1` covers
-Hà Đồ, Lạc Thư and 24 Sơn, with these check points.
-
-- [Hệ Từ Thượng](https://ctext.org/book-of-changes/xi-ci-i) is an early
-  textual attribution to the River and Luo diagrams. The display uses the
-  common five pairing convention and the [Lo Shu square](https://en.wikipedia.org/wiki/Lo_Shu_Square),
-  with south at the top and row values 4–9–2, 3–5–7 and 8–1–6.
-- The [compass tool](https://en.wikipedia.org/wiki/Feng_shui) uses north as
-  the center of Tý and increments by 15 degrees clockwise. Boundary fixtures
-  are 352.5° → Tý and 7.5° → Quý.

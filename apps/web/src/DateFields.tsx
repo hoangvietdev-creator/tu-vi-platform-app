@@ -1,28 +1,52 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+
+const twoDigits = (value: number) => String(value).padStart(2, '0')
+const hours = Array.from({ length: 24 }, (_, index) => twoDigits(index))
+const minutes = Array.from({ length: 60 }, (_, index) => twoDigits(index))
 
 export function HourInput({ defaultValue, required = false }: { defaultValue?: string; required?: boolean }) {
+  const [time, setTime] = useState(defaultValue?.slice(0, 5) ?? '')
+  const [hour = '', minute = ''] = time.split(':')
   return (
-    <input
-      type="text"
-      name="time"
-      inputMode="numeric"
-      placeholder="00:00–23:59"
-      title="HH:mm · 00:00–23:59"
-      pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]"
-      maxLength={5}
-      defaultValue={defaultValue?.slice(0, 5)}
-      required={required}
-      onChange={(event) => {
-        const input = event.currentTarget
-        const [hours, minutes] = input.value.replace(/[^0-9:]/g, '').split(':', 2)
-        if (minutes !== undefined && hours && hours.length <= 2) {
-          input.value = (minutes.length === 2 ? hours.padStart(2, '0') : hours) + ':' + minutes.slice(0, 2)
-          return
-        }
-        const digits = (hours ?? '').slice(0, 4)
-        input.value = digits.length > 2 ? digits.slice(0, 2) + ':' + digits.slice(2) : digits
-      }}
-    />
+    <span className="hour-picker">
+      <select
+        aria-label="Giờ (24 giờ)"
+        required={required}
+        value={hour}
+        onChange={(event) => setTime(event.target.value ? event.target.value + ':' + (minute || '00') : '')}
+      >
+        <option value="">Giờ</option>
+        {hours.map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+      <span aria-hidden="true">:</span>
+      <select
+        aria-label="Phút"
+        required={required}
+        value={minute}
+        onChange={(event) => setTime(event.target.value ? (hour || '00') + ':' + event.target.value : '')}
+      >
+        <option value="">Phút</option>
+        {minutes.map((value) => (
+          <option key={value}>{value}</option>
+        ))}
+      </select>
+      <input type="hidden" name="time" value={time} />
+    </span>
+  )
+}
+
+export function CalendarNumberOptions({ max, placeholder }: { max: number; placeholder: string }) {
+  return (
+    <>
+      <option value="">{placeholder}</option>
+      {Array.from({ length: max }, (_, index) => (
+        <option key={index} value={index + 1}>
+          {index + 1}
+        </option>
+      ))}
+    </>
   )
 }
 

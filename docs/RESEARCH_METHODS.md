@@ -1,6 +1,6 @@
 # Phương pháp nghiên cứu thuật số
 
-Danh mục 85 hạng mục mô tả phạm vi nghiên cứu. Phòng nghiên cứu trong ứng dụng liệt kê tám môn và đường dẫn tới các phép đang chạy. Mỗi phép tính dùng đầu vào xác định, một mã phiên bản và bộ đối chứng. Lịch dân sự của các phép có ngày giờ dùng UTC+07:00.
+Phòng nghiên cứu trong ứng dụng liệt kê tám môn và đường dẫn tới các phép đang chạy. Mỗi phép tính dùng đầu vào xác định, một mã phiên bản và bộ đối chứng. Lịch dân sự của các phép có ngày giờ dùng UTC+07:00.
 
 | Môn | Phạm vi chạy được | Phần cần xác minh thêm |
 | --- | --- | --- |

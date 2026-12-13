@@ -1,7 +1,7 @@
 # Account and platform endpoints
 
 The Compose storage profile requires a current member session for the chart,
-calendar, Bát Tự, Cân Xương, messaging, wallet and administration APIs. The
+calendar, Bát Tự, Cân Xương, messaging and administration APIs. The
 standalone profile keeps the computational HTTP contract available independently
 of storage. Testering has its own credentials and authorization chain.
 
@@ -25,10 +25,7 @@ cookie. Requests and responses with member data use same-origin access.
 | Conversations | `GET /conversations` | Recent conversation names, previews and timestamps |
 | Messages | `GET /messages?peer=&before=` | Recent messages paginated back through intervals of 50 |
 | Recall | `POST /retract` | Author-only removal of message body, with a tombstone for both members |
-| Wallet | `GET /wallet` | Available VND and the last 100 orders |
-| Create order | `POST /wallet/orders` | JSON requestKey (UUID), direction (DEPOSIT or WITHDRAW), channel (BANK or CASH), amount as an integer in VND |
 | Admin accounts | `GET /admin/accounts?name=` and `POST /admin/accounts/{username}` | Filter and enable or disable a non-administrator account |
-| Admin wallet | `GET /admin/orders` and `POST /admin/orders/{id}` | JSON status (SETTLED or REJECTED), with a receipt reference required for settlement |
 | Admin knowledge | `GET /admin/knowledge` and `POST /admin/knowledge` | Create a sourced article or update its exact version. The UI can download the displayed list as JSONL |
 
 The WebSocket at `/socket` accepts a same-origin member session. Client packets
@@ -42,3 +39,13 @@ returns 409. Settlement uses a row lock, and confirmed receipt references are
 unique within their collection channel. The status transition and balance change
 commit together. Withdrawal reserves the funds at creation. Rejection restores
 the reserve. Manual settlement represents a payment handled by the operator.
+
+The authenticated `GET /candidate-pages?name=&after=` endpoint returns up to 20
+visible profiles ordered by username and a `nextAfter` cursor when another page is
+available. Birth data requires separate chart-search consent. The client ranks
+the current page after applying the chosen criteria.
+
+`POST /edit` accepts an id and text. It updates an unrevoked message owned by the
+sender and broadcasts the new text. `POST /hide` accepts an id and hides the
+message for the caller only, including history after reload. `POST /retract`
+accepts an id and removes the sender’s text from both copies.

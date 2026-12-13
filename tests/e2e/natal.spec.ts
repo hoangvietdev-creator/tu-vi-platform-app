@@ -1,9 +1,10 @@
+import { selectBirthTime } from './birth-time'
 import { expect, test } from './session'
 import type { Page } from '@playwright/test'
 
 async function birth(page: Page, date = '2025-01-29', time = '08:30') {
   await page.getByLabel('Ngày sinh', { exact: true }).fill(date)
-  await page.getByLabel('Giờ sinh', { exact: true }).fill(time)
+  await selectBirthTime(page, time)
   await page.getByRole('combobox', { name: 'Giới tính', exact: true }).selectOption('MALE')
 }
 
@@ -49,7 +50,9 @@ test('scores an explicit weighted criterion and displays the corresponding contr
   await page.getByLabel('Cung hoặc địa chi').selectOption('b6')
   await page.getByRole('combobox', { name: 'Tinh diệu', exact: true }).selectOption('Tử Vi')
   await page.getByLabel('Trạng thái').selectOption('M')
-  await page.getByLabel('Trọng số').fill('10')
+  const weight = page.getByRole('slider', { name: 'Trọng số' })
+  for (let step = 1; step < 10; step++) await weight.press('ArrowRight')
+  await expect(weight).toHaveValue('10')
   await page.getByRole('button', { name: 'Tính điểm tùy chỉnh' }).click()
   await expect(page.getByRole('heading', { name: 'Điểm tùy chỉnh 10 / 10' })).toBeVisible()
   await expect(page.locator('tbody tr')).toContainText('Khớp')
@@ -99,6 +102,7 @@ test('ranks only consenting local profiles and removes the shortlist on revocati
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   await page.getByRole('button', { name: 'Lưu lá số' }).click()
   await page.goto('/ung-vien')
+  await page.getByRole('button', { name: 'Lá số riêng', exact: true }).click()
   await expect(page.getByText('0 hồ sơ có thể đối chiếu.')).toBeVisible()
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Ghi nhận đồng ý' }).click()
@@ -110,6 +114,7 @@ test('ranks only consenting local profiles and removes the shortlist on revocati
   await page.goto('/ung-vien-da-luu')
   await expect(page.getByRole('button', { name: 'Bỏ lưu' })).toBeVisible()
   await page.goto('/ung-vien')
+  await page.getByRole('button', { name: 'Lá số riêng', exact: true }).click()
   await page.getByRole('button', { name: 'Rút đồng ý' }).click()
   await page.goto('/ung-vien-da-luu')
   await expect(page.getByText('Chưa có ứng viên đã lưu.', { exact: false })).toBeVisible()
@@ -118,7 +123,7 @@ test('ranks only consenting local profiles and removes the shortlist on revocati
 test('uses solar terms for Bát Tự and exact integer weights for Cân Xương', async ({ page }) => {
   await page.goto('/bat-tu')
   await page.getByLabel('Ngày sinh dương lịch').fill('1998-06-15')
-  await page.getByLabel('Giờ sinh').fill('12:30')
+  await selectBirthTime(page, '12:30')
   await page.getByRole('button', { name: 'Tính Bát Tự' }).click()
   await expect(page.locator('.pillar-table thead th[scope=col]')).toHaveCount(5)
   await expect(page.locator('.pillar-symbols')).toHaveCount(8)
@@ -126,7 +131,7 @@ test('uses solar terms for Bát Tự and exact integer weights for Cân Xương'
   await expect(page.locator('.pillar-table tbody')).toContainText('Trường Lưu Thủy')
   await page.goto('/can-xuong')
   await page.getByLabel('Ngày sinh dương lịch').fill('2025-01-29')
-  await page.getByLabel('Giờ sinh').fill('00:30')
+  await selectBirthTime(page, '00:30')
   await page.getByRole('button', { name: 'Tính cân lượng' }).click()
   await expect(page.getByRole('heading', { name: '3 lượng 4 chỉ' })).toBeVisible()
 })
@@ -134,7 +139,7 @@ test('uses solar terms for Bát Tự and exact integer weights for Cân Xương'
 test('renders transit layers without changing the natal major stars', async ({ page }) => {
   await page.goto('/van-han')
   await page.getByLabel('Ngày sinh dương lịch').fill('1998-06-15')
-  await page.getByLabel('Giờ sinh').fill('12:30')
+  await selectBirthTime(page, '12:30')
   await page.getByLabel('Giới tính').selectOption('MALE')
   await page.getByLabel('Năm xem sao hạn').fill('2026')
   await page.getByRole('button', { name: 'Xem niên vận và sao lưu' }).click()

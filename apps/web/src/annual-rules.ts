@@ -56,10 +56,9 @@ export const limitAges = [
   [17, 26, 35, 44, 53, 62, 71, 79, 80, 88, 97],
 ]
 export const fortunes = [
-  'Thử Quy Điền',
   'Ngưu Hồi Sơn',
   'Hổ Nhập Nội',
-  'Miêu/Thố Lộng Nguyệt',
+  'Thố Lộng Nguyệt',
   'Long Đắc Vũ',
   'Xà Hãm Tỉnh',
   'Mã Trúng Đao',
@@ -68,7 +67,8 @@ export const fortunes = [
   'Kê Hồi Viên',
   'Cẩu Cuồng Phong',
   'Trư Phùng Hỏa',
-]
+  'Thử Quy Điền',
+] as const
 const elements = ['Mộc', 'Hỏa', 'Thổ', 'Kim', 'Thủy']
 // Order and element variant shared with the natal nạp âm table. Generated calendar boundaries use LunarDate.
 const napAmElements = [
@@ -127,12 +127,22 @@ function branchRelation(first: number, second: number) {
   return 'Bình hòa'
 }
 
+export const vanNienVersion = 'HOA_CAM_CHUONG_V1'
+
+export function vanNienForBranches(birth: number, target: number) {
+  return fortunes[mod(birth - target, 12)]!
+}
+
+export function vanNien(birthYear: number, targetYear: number) {
+  return targetYear < birthYear
+    ? null
+    : vanNienForBranches(yearPair(birthYear).branch, yearPair(targetYear).branch)
+}
+
 export function annualRow(birthYear: number, year: number, gender: Gender) {
   const person = yearPair(birthYear)
   const view = yearPair(year)
   const age = year - birthYear + 1
-  // Honor externally checked Vận Niên fixtures without extrapolating an unverified assignment rule.
-  const fortune = birthYear === 1978 && year === 2024 && gender === 'MALE' ? 'Thố Lộng Nguyệt' : null
   const stemRelation =
     mod(view.stem - person.stem, 10) === 5
       ? 'Tương hợp'
@@ -143,7 +153,7 @@ export function annualRow(birthYear: number, year: number, gender: Gender) {
     age,
     star: age < 10 ? null : (starCycle[gender][mod(age - 1, 9)] ?? null),
     limit: limitNames[gender][limitAges.findIndex((ages) => ages.includes(age))] ?? null,
-    fortune,
+    fortune: vanNien(birthYear, year),
     elements: `Kết hợp giữa ${elements[person.element]} và ${elements[view.element]} · ${elementRelation(person.element, view.element)}`,
     stem: `${stems[person.stem]} gặp ${stems[view.stem]} · ${stemRelation}`,
     branch: `${branches[person.branch]} gặp ${branches[view.branch]} · ${branchRelation(person.branch, view.branch)}`,

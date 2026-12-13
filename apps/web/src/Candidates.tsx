@@ -12,6 +12,11 @@ import type { Birth, Condition, NatalChart, NatalResult } from './natal'
 import { useWorkspace } from './workspace'
 import type { SavedChart } from './workspace'
 
+interface DirectoryPage {
+  profiles: (Profile & Contact & { contactable: boolean })[]
+  nextAfter: string | null
+}
+
 type Role = 'required' | 'excluded' | 'preferred'
 interface Criterion {
   condition: Condition
@@ -110,20 +115,23 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
   const [criteria, setCriteria] = useState<Ranking>()
   const [feedback, setFeedback] = useState('')
   const [minimum, setMinimum] = useState(0)
+  const [source, setSource] = useState<'directory' | 'local'>('directory')
+  const [directoryInput, setDirectoryInput] = useState('')
   const [directorySearch, setDirectorySearch] = useState('')
+  const [cursors, setCursors] = useState([''])
   const account = useAccount().data
   const directory = useQuery({
-    queryKey: ['directory', account?.username, directorySearch],
-    enabled: Boolean(account) && !shortlist,
+    queryKey: ['directory', account?.username, directorySearch, cursors.at(-1)],
+    enabled: Boolean(account) && !shortlist && source === 'directory',
     queryFn: ({ signal }) =>
-      getChat<Profile[]>('directory?name=' + encodeURIComponent(directorySearch), { signal }),
-    staleTime: 0,
-  })
-  const contactDirectory = useQuery({
-    queryKey: ['contact-directory', account?.username, directorySearch],
-    enabled: Boolean(account) && !shortlist,
-    queryFn: ({ signal }) =>
-      getChat<Contact[]>('contact-directory?name=' + encodeURIComponent(directorySearch), { signal }),
+      getChat<DirectoryPage>(
+        'candidate-pages?' +
+          new URLSearchParams({
+            name: directorySearch,
+            after: cursors.at(-1) ?? '',
+          }),
+        { signal },
+      ),
     staleTime: 0,
   })
   const participants = charts.filter(
@@ -134,11 +142,15 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
   )
   const filtered = (item: SavedChart) => normalizeName(item.label).includes(normalizeName(search))
   const evaluations = useQuery({
-    queryKey: ['directory-charts', directory.data, criteria],
-    enabled: Boolean(account) && !shortlist && Boolean(directory.data?.length && criteria),
+    queryKey: ['directory-charts', account?.username, directory.data?.profiles],
+    enabled:
+      Boolean(account) &&
+      !shortlist &&
+      source === 'directory' &&
+      Boolean(directory.data?.profiles.length && criteria),
     queryFn: async ({ signal }) => {
       const results: SavedChart[] = []
-      const profiles = directory.data ?? []
+      const profiles = directory.data?.profiles ?? []
       for (let index = 0; index < profiles.length; index += 4) {
         const batch = await Promise.all(
           profiles.slice(index, index + 4).map(async (entry) => {
@@ -170,7 +182,9 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
       return results
     },
   })
-  const ranked = criteria ? rank([...eligible.filter(filtered), ...(evaluations.data ?? [])], criteria) : []
+  const ranked = criteria
+    ? rank(source === 'directory' ? (evaluations.data ?? []) : eligible.filter(filtered), criteria)
+    : []
   const saved = participants.filter((chart) => chart.consentAt && chart.shortlisted)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -249,82 +263,132 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
         </section>
       ) : (
         <>
-          <section className="panel search-panel">
-            <h2>Danh sách hồ sơ</h2>
-            {account ? (
-              <form
-                className="directory-search"
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  setDirectorySearch(search.trim())
-                  if (directorySearch === search.trim()) {
-                    void directory.refetch()
-                    void contactDirectory.refetch()
-                  }
+          <nav className="chart-actions candidate-sources" aria-label="Nguồn tìm kiếm">
+            {(
+              [
+                ['directory', 'Hồ sơ hệ thống'],
+                ['local', 'Lá số riêng'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={source === value}
+                className={source === value ? 'primary-button' : 'secondary-button'}
+                onClick={() => {
+                  setSource(value)
+                  setCriteria(undefined)
+                  setFeedback('')
                 }}
               >
-                <label>
-                  Tìm theo họ tên hoặc tên tài khoản
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    maxLength={80}
-                  />
-                </label>
-                <button className="primary-button" type="submit">
-                  Tìm hồ sơ
-                </button>
-              </form>
-            ) : (
-              <NavLink to="/tai-khoan">Đăng nhập để tìm hồ sơ đã đồng ý tra cứu</NavLink>
-            )}
-            {contactDirectory.error && (
-              <p className="error" role="alert">
-                {contactDirectory.error.message}
-              </p>
-            )}
-            {contactDirectory.data?.length === 0 && <p>Chưa tìm thấy tài khoản cho phép liên hệ.</p>}
-            {contactDirectory.data?.map((user) => (
-              <article className="candidate-row" key={user.username}>
-                {user.hasAvatar && (
-                  <img className="avatar" alt="" src={`/api/v1/chat/avatar/${user.username}`} />
-                )}
-                <div>
-                  <strong>{user.displayName || '@' + user.username}</strong>
-                  <small>@{user.username}</small>
-                </div>
-                <NavLink className="secondary-button" to={`/tin-nhan?voi=${user.username}`}>
-                  Nhắn tin
-                </NavLink>
-              </article>
+                {label}
+              </button>
             ))}
-            <h2>Lá số riêng để đối chiếu</h2>
-            <label className="catalog-search">
-              Tìm tên ứng viên
-              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-            </label>
-            {!participants.length && (
-              <p>
-                Chưa có hồ sơ. <NavLink to="/kho-la-so">Mở kho lá số</NavLink>
-              </p>
-            )}
-            {participants.filter(filtered).map((chart) => (
-              <div className="chart-actions" key={chart.id}>
-                <span>
-                  {chart.label} · {dateLabel(chart.result.day.solarDate)}
-                </span>
+          </nav>
+          {source === 'directory' ? (
+            <section className="panel search-panel">
+              <h2>Danh sách hồ sơ</h2>
+              {account ? (
+                <form
+                  className="directory-search"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    const term = directoryInput.trim()
+                    if (directorySearch === term && cursors.length === 1) void directory.refetch()
+                    setDirectorySearch(term)
+                    setCursors([''])
+                  }}
+                >
+                  <label>
+                    Tìm theo họ tên hoặc tên tài khoản
+                    <input
+                      type="search"
+                      value={directoryInput}
+                      onChange={(event) => setDirectoryInput(event.target.value)}
+                      maxLength={80}
+                    />
+                  </label>
+                  <button className="primary-button" type="submit">
+                    Tìm hồ sơ
+                  </button>
+                </form>
+              ) : (
+                <NavLink to="/tai-khoan">Đăng nhập để tìm hồ sơ đã đồng ý tra cứu</NavLink>
+              )}
+              {directory.error && (
+                <p className="error" role="alert">
+                  {directory.error.message}
+                </p>
+              )}
+              {directory.data?.profiles.length === 0 && <p>Chưa tìm thấy hồ sơ.</p>}
+              {directory.data?.profiles.map((user) => (
+                <article className="candidate-row" key={user.username}>
+                  {user.hasAvatar && (
+                    <img className="avatar" alt="" src={`/api/v1/chat/avatar/${user.username}`} />
+                  )}
+                  <div>
+                    <strong>{user.displayName || '@' + user.username}</strong>
+                    <small>@{user.username}</small>
+                  </div>
+                  {user.contactable && (
+                    <NavLink className="secondary-button" to={`/tin-nhan?voi=${user.username}`}>
+                      Nhắn tin
+                    </NavLink>
+                  )}
+                </article>
+              ))}
+              <nav className="chart-actions" aria-label="Phân trang hồ sơ">
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => changeConsent(chart, !chart.consentAt)}
+                  disabled={cursors.length === 1 || directory.isFetching}
+                  onClick={() => setCursors((all) => all.slice(0, -1))}
                 >
-                  {chart.consentAt ? 'Rút đồng ý' : 'Ghi nhận đồng ý'}
+                  Trang trước
                 </button>
-              </div>
-            ))}
-            <p>{eligible.length} hồ sơ có thể đối chiếu.</p>
-          </section>
+                <span aria-live="polite">Trang {cursors.length}</span>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  disabled={!directory.data?.nextAfter || directory.isFetching}
+                  onClick={() => {
+                    const next = directory.data?.nextAfter
+                    if (next) setCursors((all) => [...all, next])
+                  }}
+                >
+                  Trang sau
+                </button>
+              </nav>
+            </section>
+          ) : (
+            <section className="panel search-panel">
+              <h2>Lá số riêng để đối chiếu</h2>
+              <label className="catalog-search">
+                Tìm tên ứng viên
+                <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+              </label>
+              {!participants.length && (
+                <p>
+                  Chưa có hồ sơ. <NavLink to="/kho-la-so">Mở kho lá số</NavLink>
+                </p>
+              )}
+              {participants.filter(filtered).map((chart) => (
+                <div className="chart-actions" key={chart.id}>
+                  <span>
+                    {chart.label} · {dateLabel(chart.result.day.solarDate)}
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => changeConsent(chart, !chart.consentAt)}
+                  >
+                    {chart.consentAt ? 'Rút đồng ý' : 'Ghi nhận đồng ý'}
+                  </button>
+                </div>
+              ))}
+              <p>{eligible.length} hồ sơ có thể đối chiếu.</p>
+            </section>
+          )}
           {rules.isError && (
             <p role="alert" className="error">
               {rules.error.message}
@@ -333,6 +397,7 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
           {rules.data && (
             <form className="panel search-panel search-results" onSubmit={submit}>
               <h2>Điều kiện xếp hạng</h2>
+              {source === 'directory' && <p>Xếp hạng hồ sơ đã đồng ý chia sẻ lá số trên trang hiện tại.</p>}
               {Array.from({ length: count }, (_, index) => (
                 <ConditionFields key={index} rules={rules.data!} index={index} ranking />
               ))}
@@ -351,7 +416,7 @@ export function CandidatesScreen({ shortlist = false }: { shortlist?: boolean })
                 <button
                   className="secondary-button"
                   type="button"
-                  disabled={count >= 12}
+                  disabled={count >= 24}
                   onClick={() => setCount(count + 1)}
                 >
                   Thêm điều kiện

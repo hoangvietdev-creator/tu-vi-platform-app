@@ -123,6 +123,30 @@ class ChatController {
         return noStore(chat.directory(user.getName(), name.strip()));
     }
 
+    @GetMapping("/candidate-pages")
+    ResponseEntity<CandidateChat.CandidatePage> candidatePage(
+            Principal user,
+            @RequestParam(defaultValue = "") String name,
+            @RequestParam(defaultValue = "") String after) {
+        if (name.length() > 80 || (!after.isEmpty() && !validUsername(after))) {
+            throw ProfileController.invalid("Từ khóa hoặc mốc hồ sơ không hợp lệ.");
+        }
+        return noStore(chat.candidatePage(user.getName(), name.strip(), after));
+    }
+
+    @PostMapping("/edit")
+    ResponseEntity<CandidateChat.Message> edit(Principal user, @RequestBody Edit input) {
+        return noStore(chat.edit(user.getName(), input.id(), input.text()));
+    }
+
+    @PostMapping("/hide")
+    ResponseEntity<Void> hide(Principal user, @RequestBody Retraction input) {
+        chat.hide(user.getName(), input.id());
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+    }
+
+    record Edit(long id, String text) {}
+
     @PostMapping("/retract")
     ResponseEntity<Void> retract(Principal user, @RequestBody Retraction input) {
         chat.retract(user.getName(), input.id());

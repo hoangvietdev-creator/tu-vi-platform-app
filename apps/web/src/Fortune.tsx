@@ -8,7 +8,14 @@ import { LeapPolicySelect, readLeapPolicy } from './LeapPolicy'
 import { HourInput, YearInput } from './DateFields'
 import { Chart } from './Chart'
 import { AnnualResults } from './Annual'
-import { currentVietnamYear, firstAnnualDay, lunarYearFor } from './annual-rules'
+import {
+  currentVietnamYear,
+  firstAnnualDay,
+  lunarYearFor,
+  vanNienForBranches,
+  vanNienVersion,
+  yearPair,
+} from './annual-rules'
 import { chartRequest, palaceNames } from './natal'
 import type { Birth, FortuneView, Gender } from './natal'
 
@@ -110,6 +117,7 @@ export function FortuneScreen() {
           {t('Xem niên vận và sao lưu')}
         </button>
       </form>
+      <VanNienByBranch />
       {invalid && (
         <p className="error" role="alert">
           {invalid}
@@ -197,5 +205,42 @@ export function FortuneScreen() {
         </>
       )}
     </>
+  )
+}
+
+function VanNienByBranch() {
+  const [birth, setBirth] = useState('')
+  const [year, setYear] = useState(String(yearPair(currentVietnamYear()).branch))
+  return (
+    <details className="panel search-panel silk-panel">
+      <summary>Vận niên theo Địa Chi · Hóa Cầm Chưởng</summary>
+      <div className="search-fields">
+        <label>
+          Địa Chi năm sinh
+          <select value={birth} onChange={(event) => setBirth(event.target.value)}>
+            <option value="">Chọn địa chi</option>
+            {branches.map((name, index) => (
+              <option key={name} value={index}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Địa Chi năm xem
+          <select value={year} onChange={(event) => setYear(event.target.value)}>
+            {branches.map((name, index) => (
+              <option key={name} value={index}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <output aria-label="Vận niên Hóa Cầm Chưởng">
+          {!!birth && vanNienForBranches(Number(birth), Number(year))}
+        </output>
+      </div>
+      <small>{vanNienVersion} · Đếm từ chi năm xem về chi năm sinh</small>
+    </details>
   )
 }

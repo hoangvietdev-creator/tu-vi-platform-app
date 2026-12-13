@@ -17,15 +17,14 @@ import { FortuneScreen } from './Fortune'
 import { BaziScreen, BoneWeightScreen } from './Calculations'
 import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
 import { ChatScreen } from './Chat'
-import { AdminScreen, WalletScreen } from './Platform'
+import { AdminScreen } from './Platform'
 import { AnnualStarsScreen, LiuYaoScreen, ResearchScreen } from './Research'
 import { ResearchLabScreen } from './ResearchLab'
 import { AstronomyScreen } from './AstronomyScreen'
 import './research.css'
-import { EasternReference, EasternSystems } from './EasternSystems'
 import { AccountScreen, SignInScreen } from './Account'
 import { useAccount, usePreferences } from './account-api'
-import { HourInput, YearInput } from './DateFields'
+import { CalendarNumberOptions, HourInput, YearInput } from './DateFields'
 import { LanguageContext, languages, useText } from './language'
 import type { Language } from './language'
 import { currentVietnamYear } from './annual-rules'
@@ -47,6 +46,7 @@ import './fonts/fonts.css'
 import './workspace-layout.css'
 import './release-layout.css'
 import './navigation-themes.css'
+import './usability.css'
 
 const themes = [
   ['jade-gold', 'Mộc'],
@@ -105,7 +105,6 @@ const navigation: { label: string; pages: NavPage[] }[] = [
     pages: [
       { label: 'Danh mục tinh diệu', icon: 'constellation', url: '/tinh-dieu' },
       { label: 'Phòng nghiên cứu', icon: 'book', url: '/nghien-cuu' },
-      { label: 'Thuật số phương Đông', icon: 'compass', url: '/thuat-so' },
       { label: 'Nguồn tham khảo', icon: 'book', url: '/nguon' },
     ],
   },
@@ -206,7 +205,6 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
     ({
       '/tai-khoan': 'Tài khoản',
       '/xuat-du-lieu': 'In PDF',
-      '/vi': 'Ví',
       '/quan-tri': 'Quản trị',
       '/nghien-cuu/lab': 'Tính theo phương pháp',
       '/thien-van': 'Thất Chính thiên văn',
@@ -260,7 +258,6 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
           <div className="nav-group">
             <h2>{t('HỆ THỐNG')}</h2>
             {navItem({ label: 'In PDF', icon: 'print', url: '/xuat-du-lieu' })}
-            {navItem({ label: 'Ví', icon: 'wallet', url: '/vi' })}
             {preferences.data?.admin && navItem({ label: 'Quản trị', icon: 'shield', url: '/quan-tri' })}
           </div>
         </nav>
@@ -379,14 +376,12 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             <Route path="/xuat-du-lieu" element={<ExportScreen />} />
             <Route path="/lich-su-la-so" element={<HistoryScreen chartsOnly key="chart-history" />} />
             <Route path="/tai-khoan" element={<AccountScreen />} />
-            <Route path="/vi" element={<WalletScreen />} />
             <Route path="/quan-tri" element={<AdminScreen />} />
             <Route path="/tin-nhan" element={<ChatScreen />} />
             <Route path="/tuoi-lam-nha" element={<HouseAgeScreen />} />
             <Route path="/truy-xuat" element={<CalendarSearchScreen />} />
             <Route path="/tinh-dieu" element={<StarCatalog />} />
             <Route path="/nguon" element={<Sources />} />
-            <Route path="/thuat-so" element={<EasternSystems />} />
             <Route path="/nghien-cuu" element={<ResearchScreen />} />
             <Route path="/nghien-cuu/lab" element={<ResearchLabScreen />} />
             <Route path="/thien-van" element={<AstronomyScreen />} />
@@ -515,14 +510,13 @@ function LookupScreen({ restore }: { restore: ChartDraft | null }) {
                       onYear={(year) => setLunar({ ...lunar, year })}
                     />
                   ) : (
-                    <input
-                      type="number"
+                    <select
                       required
-                      min={1}
-                      max={field === 'day' ? 30 : 12}
                       value={lunar[field] || ''}
                       onChange={(event) => setLunar({ ...lunar, [field]: Number(event.target.value) })}
-                    />
+                    >
+                      <CalendarNumberOptions max={field === 'day' ? 30 : 12} placeholder="Chọn" />
+                    </select>
                   )}
                 </label>
               ))}
@@ -688,60 +682,57 @@ function StarCatalog() {
 function Sources() {
   return (
     <div className="reference-layout">
-      <div className="page-heading">
+      <section className="panel sources reference-intro">
         <div>
           <h2>Lịch pháp Việt Nam</h2>
-          <p>Phạm vi hỗ trợ và cơ sở đối chiếu dữ liệu lịch.</p>
+          <p>
+            Lịch áp dụng múi giờ UTC+07:00 và lấy ngày mới từ nửa đêm. Giờ Tý gồm hai khoảng trong một ngày
+            dân sự, từ 00:00 đến 01:00 và từ 23:00 đến 24:00.
+          </p>
+          <p>
+            Dữ liệu Sóc và Trung khí được tính bằng Astronomy Engine và đối chiếu từng ngày với bộ lịch Việt
+            của LunarDate dựa trên công trình của Hồ Ngọc Đức.
+          </p>
+          <ul>
+            <li>
+              <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>
+            </li>
+            <li>
+              <a href="https://github.com/NghiaCaNgao/LunarDate">LunarDate</a>
+            </li>
+            <li>
+              <a href="https://www.informatik.uni-leipzig.de/~duc/amlich/">Âm lịch Việt Nam, Hồ Ngọc Đức</a>
+            </li>
+          </ul>
         </div>
-      </div>
-      <section className="panel sources">
-        <h2>Lịch Việt Nam · UTC+07:00</h2>
-        <p>
-          Lịch áp dụng múi giờ cố định và lấy ngày mới từ nửa đêm. Giờ Tý gồm hai khoảng trong một ngày dân
-          sự, từ 00:00 đến 01:00 và từ 23:00 đến 24:00.
-        </p>
-        <p>
-          Dữ liệu Sóc và Trung khí được tính bằng Astronomy Engine và đối chiếu từng ngày với bộ lịch Việt của
-          LunarDate dựa trên công trình của Hồ Ngọc Đức.
-        </p>
-        <ul>
-          <li>
-            <a href="https://github.com/cosinekitty/astronomy">Astronomy Engine</a>
-          </li>
-          <li>
-            <a href="https://github.com/NghiaCaNgao/LunarDate">LunarDate</a>
-          </li>
-          <li>
-            <a href="https://www.informatik.uni-leipzig.de/~duc/amlich/">Âm lịch Việt Nam, Hồ Ngọc Đức</a>
-          </li>
-        </ul>
-        <h2>Quy tắc Tử Vi và phép tính liên quan</h2>
-        <ul>
-          <li>
-            <a href="https://pypi.org/project/lasotuvi/0.1.2/">lasotuvi 0.1.2</a> · an cung, an sao và
-            Tuần/Triệt
-          </li>
-          <li>
-            <a href="https://www.npmjs.com/package/iztro/v/2.6.5">iztro 2.6.5</a> · đối chiếu chính tinh,
-            Trường Sinh và vận hạn
-          </li>
-          <li>
-            <a href="https://www.npmjs.com/package/lunar-javascript/v/1.7.7">lunar-javascript 1.7.7</a> · tiết
-            khí và Bát Tự
-          </li>
-          <li>
-            <a href="https://www.npmjs.com/package/dsh-metaphysics/v/0.90.4">dsh-metaphysics 0.90.4</a> · bảng
-            Cân Xương
-          </li>
-        </ul>
-        <p>
-          Bản hiện tại dùng hồ sơ quy tắc vi-natal-reference để an cung và an sao. Sao lưu có phiên bản riêng.
-          Bạn có thể chọn quy ước tháng nhuận trong biểu mẫu. Tử Vi là một hệ thống truyền thống và không phải
-          dự báo được kiểm chứng khoa học.
-        </p>
+        <div>
+          <h2>Quy tắc Tử Vi và phép tính liên quan</h2>
+          <ul>
+            <li>
+              <a href="https://pypi.org/project/lasotuvi/0.1.2/">lasotuvi 0.1.2</a> · an cung, an sao và
+              Tuần/Triệt
+            </li>
+            <li>
+              <a href="https://www.npmjs.com/package/iztro/v/2.6.5">iztro 2.6.5</a> · đối chiếu chính tinh,
+              Trường Sinh và vận hạn
+            </li>
+            <li>
+              <a href="https://www.npmjs.com/package/lunar-javascript/v/1.7.7">lunar-javascript 1.7.7</a> ·
+              tiết khí và Bát Tự
+            </li>
+            <li>
+              <a href="https://www.npmjs.com/package/dsh-metaphysics/v/0.90.4">dsh-metaphysics 0.90.4</a> ·
+              bảng Cân Xương
+            </li>
+          </ul>
+          <p>
+            Bản hiện tại dùng hồ sơ quy tắc vi-natal-reference để an cung và an sao. Sao lưu có phiên bản
+            riêng. Bạn có thể chọn quy ước tháng nhuận trong biểu mẫu. Tử Vi là một hệ thống truyền thống và
+            không phải dự báo được kiểm chứng khoa học.
+          </p>
+        </div>
       </section>
       <ReferenceTables />
-      <EasternReference />
     </div>
   )
 }

@@ -129,8 +129,9 @@ class CandidateChat {
         return db.sql(
                         """
                 select * from (
-                    select id, sender, recipient, body, sent_at, revoked, client_id from chat_message
-                    where id < :before and ((sender = :self and recipient = :peer)
+                    select id, sender, recipient, body, sent_at, revoked, client_id, edited_at from chat_message
+                    where id < :before and not exists (select 1 from chat_message_hidden h
+                        where h.username = :self and h.message_id = chat_message.id) and ((sender = :self and recipient = :peer)
                         or (sender = :peer and recipient = :self))
                     order by id desc limit 50
                 ) recent order by id
@@ -165,10 +166,12 @@ class CandidateChat {
                     select distinct on (peer) peer, id, body, revoked, sent_at, outgoing
                     from (
                         select sender as peer, id, body, revoked, sent_at, false as outgoing
-                        from chat_message where recipient = :self
+                        from chat_message where recipient = :self and not exists (
+                            select 1 from chat_message_hidden h where h.username = :self and h.message_id = chat_message.id)
                         union all
                         select recipient as peer, id, body, revoked, sent_at, true as outgoing
-                        from chat_message where sender = :self
+                        from chat_message where sender = :self and not exists (
+                            select 1 from chat_message_hidden h where h.username = :self and h.message_id = chat_message.id)
                     ) messages order by peer, id desc
                 ) recent join chat_account account on account.username = recent.peer
                 order by recent.id desc limit 40
@@ -196,7 +199,7 @@ class CandidateChat {
                 where enabled and username = :peer and contact_at is not null
                     and exists (select 1 from chat_account where username = :self and enabled and contact_at is not null)
                 on conflict (sender, client_id) where client_id is not null do nothing
-                returning id, sender, recipient, body, sent_at, revoked, client_id
+                returning id, sender, recipient, body, sent_at, revoked, client_id, edited_at
                 """)
                         .param("self", self)
                         .param("peer", peer)
@@ -207,7 +210,7 @@ class CandidateChat {
         if (stored.isPresent()) return stored.get();
         return db.sql(
                         """
-                select id, sender, recipient, body, sent_at, revoked, client_id from chat_message
+                select id, sender, recipient, body, sent_at, revoked, client_id, edited_at from chat_message
                 where sender = :self and recipient = :peer and client_id = :key
                 """)
                 .param("self", self)
@@ -285,13 +288,103 @@ class CandidateChat {
                 .list();
     }
 
+    CandidatePage candidatePage(String self, String name, String after) {
+        var rows =
+                db.sql(
+                                """
+                select username, display_name, contact_at is not null as contactable,
+                    avatar is not null and contact_at is not null as has_avatar,
+                    case when consent_at is not null then birth_date end as birth_date,
+                    case when consent_at is not null then birth_time end as birth_time,
+                    case when consent_at is not null then birth_gender end as birth_gender, consent_at
+                from chat_account
+                where enabled and (consent_at is not null or contact_at is not null)
+                    and username > :after and username <> :self
+                    and (:empty or lower(username || ' ' || coalesce(display_name, '')) like lower(:pattern) escape '!')
+                order by username limit 21
+                """)
+                        .param("self", self)
+                        .param("empty", name.isEmpty())
+                        .param(
+                                "pattern",
+                                "%"
+                                        + name.replace("!", "!!")
+                                                .replace("%", "!%")
+                                                .replace("_", "!_")
+                                        + "%")
+                        .param("after", after)
+                        .query(Candidate.class)
+                        .list();
+        return rows.size() > 20
+                ? new CandidatePage(rows.subList(0, 20), rows.get(19).username())
+                : new CandidatePage(rows, null);
+    }
+
+    Message edit(String user, long id, String text) {
+        String body = text == null ? "" : text.strip();
+        if (body.isBlank() || body.length() > 1000) {
+            throw ProfileController.invalid("Nhập nội dung từ 1 đến 1.000 ký tự.");
+        }
+        var message =
+                db.sql(
+                                """
+                update chat_message set body = :body, edited_at = clock_timestamp()
+                where id = :id and sender = :user and not revoked and not exists (
+                    select 1 from chat_message_hidden h where h.username = :user and h.message_id = :id)
+                returning id, sender, recipient, body, sent_at, revoked, client_id, edited_at
+                """)
+                        .param("body", body)
+                        .param("id", id)
+                        .param("user", user)
+                        .query(Message.class)
+                        .optional()
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND,
+                                                "Không tìm thấy tin nhắn có thể sửa."));
+        broadcast(message);
+        return message;
+    }
+
+    void hide(String user, long id) {
+        var peer =
+                db.sql(
+                                """
+                select case when sender = :user then recipient else sender end
+                from chat_message where id = :id and (sender = :user or recipient = :user)
+                """)
+                        .param("id", id)
+                        .param("user", user)
+                        .query(String.class)
+                        .optional()
+                        .orElseThrow(
+                                () ->
+                                        new ResponseStatusException(
+                                                HttpStatus.NOT_FOUND, "Không tìm thấy tin nhắn."));
+        db.sql(
+                        """
+                insert into chat_message_hidden (username, message_id) values (:user, :id)
+                on conflict do nothing
+                """)
+                .param("user", user)
+                .param("id", id)
+                .update();
+        connections.forEach(
+                (socket, connection) -> {
+                    if (user.equals(connection.username()) && connection.active()) {
+                        deliver(socket, Map.of("hiddenId", id, "peer", peer));
+                    }
+                });
+    }
+
     void retract(String user, long id) {
         var message =
                 db.sql(
                                 """
                 update chat_message set body = '', revoked = true
                 where id = :id and sender = :user and not revoked
-                returning id, sender, recipient, body, sent_at, revoked, client_id
+                returning id, sender, recipient, body, sent_at, revoked, client_id, edited_at
                 """)
                         .param("id", id)
                         .param("user", user)
@@ -304,10 +397,16 @@ class CandidateChat {
     }
 
     private void broadcast(Message message) {
+        var hiddenFrom =
+                db.sql("select username from chat_message_hidden where message_id = :id")
+                        .param("id", message.id())
+                        .query(String.class)
+                        .list();
         connections.forEach(
                 (target, recipient) -> {
                     if (!recipient.username().equals(message.sender())
                             && !recipient.username().equals(message.recipient())) return;
+                    if (hiddenFrom.contains(recipient.username())) return;
                     if (recipient.active()) deliver(target, message);
                     else close(target, CloseReason.CloseCodes.VIOLATED_POLICY);
                 });
@@ -362,7 +461,20 @@ class CandidateChat {
             String body,
             Timestamp sentAt,
             boolean revoked,
-            UUID clientId) {}
+            UUID clientId,
+            Timestamp editedAt) {}
+
+    record Candidate(
+            String username,
+            String displayName,
+            boolean contactable,
+            boolean hasAvatar,
+            LocalDate birthDate,
+            LocalTime birthTime,
+            String birthGender,
+            Timestamp consentAt) {}
+
+    record CandidatePage(List<Candidate> profiles, String nextAfter) {}
 
     record ProfileView(
             String username,

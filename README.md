@@ -39,7 +39,7 @@ See the [implementation matrix](docs/DEMO_IMPLEMENTATION_MATRIX.md), [source rec
 Choose **Code → Codespaces → Create codespace**. The workspace builds the Java and React applications and starts Compose on port 3000. Open **Ports → TuVi Engine 5.0** when setup completes. The port stays private by default.
 
 The public entry page is `/dang-nhap`. Use the Compose storage profile for registration,
-account data, wallet orders and chat. Two accounts can message each other after both
+account data and chat. Two accounts can message each other after both
 enable contact in **Tài khoản**. Consent to publish birth details for matching is separate.
 Profiles, charts and search history saved in the browser use a separate storage scope
 for each account. Previously saved anonymous browser entries are retained under their original keys.
@@ -61,12 +61,9 @@ that will be used. Under a trusted operator session, set `platform_admin = true`
 that account in the `chat_account` table. The application protects admin endpoints
 independently of menu visibility. Testering remains separately authenticated.
 
-Wallet orders represent manual bank transfers and cash. Creating a deposit does not
-change available funds. A different admin confirms a receipt after checking settlement.
-A withdrawal reserves the amount when requested and releases it if rejected.
-Transaction IDs and receipt references are deduplicated in PostgreSQL. The app has no
-card capture page, digital-wallet gateway, or automated payout integration. The admin
-knowledge base stores sourced articles and versions; no remote model is provisioned.
+The admin knowledge base stores sourced articles and versions. Former wallet
+tables are kept as historical records. Account and admin screens no longer accept
+wallet operations.
 
 ## Optional Google, Apple and Facebook login
 

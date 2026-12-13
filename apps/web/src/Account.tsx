@@ -278,7 +278,7 @@ function ContactPreferences({ owner }: { owner: string }) {
     try {
       await action()
       await cache.invalidateQueries({ queryKey: ['account-preferences', owner] })
-      void cache.invalidateQueries({ queryKey: ['contact-directory'] })
+      void cache.invalidateQueries({ queryKey: ['directory'] })
       setStatus(success)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Chưa cập nhật được.')
@@ -402,6 +402,7 @@ function ContactPreferences({ owner }: { owner: string }) {
 }
 
 function AccountProfile({ profile }: { profile: Profile }) {
+  const navigate = useNavigate()
   const cache = useQueryClient()
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -416,7 +417,10 @@ function AccountProfile({ profile }: { profile: Profile }) {
       const result = await postChat<Profile | undefined>(route, body)
       if (route === 'logout') {
         await cache.cancelQueries()
-        cache.clear()
+        cache.setQueryData(accountKey, null)
+        cache.removeQueries({ predicate: (query) => query.queryKey[0] !== accountKey[0] })
+        void navigate('/dang-nhap', { replace: true })
+        return
       }
       cache.setQueryData(accountKey, result ?? null)
       void cache.invalidateQueries({ queryKey: ['directory'] })

@@ -40,7 +40,7 @@ public final class NatalAnalysis {
         if (query.through().isBefore(query.from())) throw invalid("Khoảng ngày không hợp lệ.");
         if (query.conditions() == null
                 || (query.conditions().isEmpty() && query.weight() == null)
-                || query.conditions().size() > 48
+                || query.conditions().size() > 128
                 || query.mode() == null
                 || query.limit() < 1
                 || query.limit() > 100) {
