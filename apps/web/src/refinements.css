@@ -63,85 +63,6 @@
 .table-scroll:focus-within {
   scrollbar-color: var(--accent) transparent;
 }
-.chart-ornament {
-  background: #d1a177;
-  box-shadow: none;
-  border-radius: 2px;
-  padding: 8px;
-}
-.chart-ornament::after,
-.chart-sheet::after {
-  display: none;
-}
-.chart-sheet {
-  background-color: #f5ddd3;
-  border: 0;
-  box-shadow: inset 0 0 17px rgb(133 55 36 / 0.16);
-}
-.chart-center {
-  background: var(--paper-texture), #f5ddd3;
-}
-.chart-center::before {
-  border: 1px solid #ab7866;
-  box-shadow: none;
-}
-.chart-sheet.has-guardian {
-  padding-top: 68px;
-}
-.chart-sheet.has-guardian::before {
-  display: none;
-}
-.chart-corner {
-  z-index: 1;
-  width: 35px;
-  height: 35px;
-  border: 0;
-  background: linear-gradient(134deg, #72331b, #eba64c 28%, #fff2be 37%, #b06321 47%, #963e34 67%);
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 9%,
-    9% 9%,
-    9% 100%,
-    0 100%,
-    0 0,
-    20% 20%,
-    59% 20%,
-    59% 29%,
-    29% 29%,
-    29% 59%,
-    20% 59%,
-    20% 20%
-  );
-  filter: drop-shadow(1px 1px 0 #804831);
-}
-.chart-corner::before {
-  inset: 0;
-  width: auto;
-  height: auto;
-  border: 0;
-  background: linear-gradient(125deg, transparent 42%, #fff7ca 49%, #ffad8b 51%, transparent 58%) 100% 100% /
-    360% 360%;
-  animation: metal-sheen 6s linear infinite;
-}
-.chart-corner::after {
-  display: none;
-}
-.chart-corner[data-corner='br']::before {
-  animation-delay: 1.4s;
-}
-.chart-corner[data-corner='tr']::before,
-.chart-corner[data-corner='bl']::before {
-  animation-delay: 0.65s;
-}
-.chart-guardian {
-  top: 0;
-  right: 13px;
-  gap: 0;
-}
-.chart-guardian figcaption {
-  margin-right: -5px;
-}
 .guardian-art {
   display: block;
   width: 131px;
@@ -298,8 +219,7 @@
 }
 @media (prefers-reduced-motion: reduce), print {
   .guardian-motion,
-  .guardian-detail *,
-  .chart-corner::before {
+  .guardian-detail * {
     animation: none !important;
   }
 }
@@ -465,10 +385,6 @@
   position: sticky;
   top: 0;
   background: var(--surface);
-}
-.chart-ornament {
-  background: #ebc6b6;
-  padding: 4px;
 }
 .natal-masthead {
   isolation: isolate;

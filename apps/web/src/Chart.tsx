@@ -2,14 +2,8 @@ import { useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import type { LookupResult } from './api'
 import { branches, dateLabel, intervalLabel, lunarLabel } from './api'
-import { Zodiac } from './icons'
-import {
-  chartMasters,
-  majorStarsForReading,
-  oppositeBranch,
-  phaseFromNapAm,
-  starPhase,
-} from './chart-tradition'
+import { Zodiac } from './Zodiac'
+import { chartMasters, majorStarsForReading, oppositeBranch, starPhase } from './chart-tradition'
 import { useText } from './language'
 import { currentVietnamYear } from './annual-rules'
 import { normalizeName, starColor, starGroups } from './catalog'
@@ -111,8 +105,8 @@ export function ChartLegend() {
         <div>
           <dt>Tam Phương Tứ Chính</dt>
           <dd>
-            Rê chuột, chạm hoặc đặt tiêu điểm vào một cung. Nét đỏ đứt nối cung xung chiếu. Tam giác xanh nối
-            ba cung tam hợp. Vô Chính Diệu mượn các chính tinh hiện có ở cung đối diện với 70% điểm độ sáng.
+            Rê chuột, chạm hoặc đặt tiêu điểm vào một cung. Nét đứt nối cung xung chiếu. Nét liền nối ba cung
+            tam hợp. Vô Chính Diệu mượn các chính tinh hiện có ở cung đối diện với 70% điểm độ sáng.
           </dd>
         </div>
         <div>
@@ -244,16 +238,9 @@ export function Chart({
             : 'Bố cục địa chi và giờ sinh'
       }
     >
-      <div
-        className="chart-ornament"
-        data-natal-phase={phaseFromNapAm(chart?.napAm)}
-        data-search-sheet={branchContent ? true : undefined}
-      >
+      <div className="chart-ornament" data-search-sheet={branchContent ? true : undefined}>
+        <span className="chart-metal-frame" aria-hidden="true" />
         <div className="chart-sheet">
-          <i className="chart-corner" data-corner="tl" aria-hidden="true" />
-          <i className="chart-corner" data-corner="tr" aria-hidden="true" />
-          <i className="chart-corner" data-corner="bl" aria-hidden="true" />
-          <i className="chart-corner" data-corner="br" aria-hidden="true" />
           <div className={`branch-chart${chart ? ' populated-chart' : ''}`}>
             {chartOrder.map((index) => {
               const palace = chart?.palaces[index]
@@ -368,7 +355,6 @@ export function Chart({
               )
             })}
             <div className="chart-center">
-              {chart && <div className="chart-scenery" aria-hidden="true" />}
               {chart && inspected !== undefined && <ChartAspects branch={inspected} />}
               {result ? (
                 <div className="chart-inscription">

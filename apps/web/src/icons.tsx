@@ -135,39 +135,3 @@ export function Compass({ size = 22 }: { size?: number }) {
     </svg>
   )
 }
-
-// Simple line drawings for the Vietnamese Earthly Branch animals, in Tý–Hợi order.
-const zodiacPaths = [
-  'M5 15c0-4 3-7 7-7l2-3 4 1 1 3 3 3-3 2h-4c-1 3-3 5-6 5-3 0-4-1-4-4Zm0 2c-2 1-4 1-4-2m16-5h.01',
-  'M8 7c-2 1-4-1-5-3-1 4 1 6 4 7m9-4c2 1 4-1 5-3 1 4-1 6-4 7M7 11l1 6c1 3 7 3 8 0l1-6c0-3-10-3-10 0Zm3 5h.01m4 0h.01',
-  'M6 7c-1-3 2-4 4-2h4c2-2 5-1 4 2 3 2 3 7 1 10-3 4-11 4-14 0-2-3-2-8 1-10Zm6 0v4M8 8l2 2m6-2-2 2m-6 4h.01m8 0h.01m-6 3 2 1 2-1',
-  'm5 11 1-6 5 4h2l5-4 1 6c3 5-1 9-7 9s-10-4-7-9Zm3 3h.01m8 0h.01m-5 2 1 1 1-1m-6 0-4-1m14 1 4-1',
-  'M4 18c-1-4 2-7 6-7l1-5 3 2 3-4v4l4 2v4l-5-1-2 2c1 3-1 5-5 5H4m13-10h.01m-7 4-2 3',
-  'M5 17c-3 0-3-4 0-4h8c3 0 3-4 0-4h-3c-3 0-2-4 1-4h4l4 2-4 2m3-2h4m-2 0 1-2m-1 2 1 2M5 17h8c3 0 4 2 2 3H9',
-  'M5 20h13c-1-4-1-7-4-9l2-3 3 1 2-2-4-3-2 1-2-2-2 3C6 7 4 12 5 20Zm7-10c-3 1-4 4-4 8m7-11h.01',
-  'M7 8C4 7 4 4 6 3l2 4m9 1c3-1 3-4 1-5l-2 4M7 8l-3 2 3 2 1 5 4 3 4-3 1-5 3-2-3-2Zm3 4h.01m4 0h.01m-3 4h2m-1 3v2',
-  'M6 10a3 3 0 1 0 0 6m12-6a3 3 0 1 1 0 6M6 10c2-6 10-6 12 0l-1 7c-2 4-8 4-10 0Zm4 2h.01m4 0h.01m-5 4c1 3 5 3 6 0Z',
-  'M6 15c2-4 4-6 8-6l1-3 3 1 1 3 3 2-4 1-2 4H7Zm0 0c-3-1-5-4-5-7 3 0 5 2 8 4m2 5-1 4m4-4 1 4m2-11h.01',
-  'M7 7 4 8l-1 6 2 1 3-4m9-4 3 1 1 6-2 1-3-4m-9-4c2-3 8-3 10 0l1 9c-1 5-11 5-12 0Zm2 6h.01m6 0h.01m-5 4h4',
-  'M6 8 4 5l-1 5 2 4c1 7 13 7 14 0l2-4-1-5-2 3c-4-2-8-2-12 0Zm3 5h.01m6 0h.01m-6 4c0-3 6-3 6 0s-6 3-6 0Z',
-]
-
-export function Zodiac({ branch }: { branch: number }) {
-  return (
-    <svg
-      className="zodiac-icon"
-      viewBox="-4 -4 32 32"
-      width="24"
-      height="24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="14.4" strokeWidth=".65" opacity=".48" />
-      <path d={zodiacPaths[branch]} />
-    </svg>
-  )
-}

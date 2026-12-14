@@ -9,20 +9,23 @@ test('keeps the chart positions, reduces motion and moves the page title to the 
   const chart = page.locator('.branch-chart')
   await expect(chart.locator('.branch-cell')).toHaveCount(12)
   await expect(chart.locator('.chart-center svg')).toHaveCount(0)
-  await expect(page.locator('.chart-corner')).toHaveCount(4)
-  expect(
-    await page
-      .locator('.chart-corner')
-      .first()
-      .evaluate((node) => getComputedStyle(node, '::before').animationName),
-  ).toBe('metal-sheen')
+  await expect(chart.locator('.zodiac-icon')).toHaveCount(12)
+  const frame = page.locator('.chart-metal-frame')
+  await expect(frame).toBeVisible()
+  expect(await frame.evaluate((node) => getComputedStyle(node, '::after').animationName)).toBe(
+    'chart-frame-lap',
+  )
+  const frameBounds = (await frame.boundingBox())!
+  const chartBounds = (await chart.boundingBox())!
+  expect(chartBounds.x).toBeGreaterThan(frameBounds.x)
+  expect(chartBounds.x + chartBounds.width).toBeLessThan(frameBounds.x + frameBounds.width)
+  await expect(chart).toHaveCSS('border-top-color', 'rgb(205, 208, 211)')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  expect(
-    await page
-      .locator('.chart-corner')
-      .first()
-      .evaluate((node) => getComputedStyle(node, '::before').animationName),
-  ).toBe('none')
+  await expect(frame).toBeHidden()
+  await page.emulateMedia({ media: 'print', reducedMotion: 'no-preference' })
+  await expect(frame).toBeHidden()
+  await expect(chart.locator('.zodiac-icon').first()).toBeVisible()
+  await page.emulateMedia({ media: 'screen' })
   const positions = await chart.evaluate((grid) => {
     const cells = [...grid.querySelectorAll<HTMLElement>('.branch-cell')]
     return cells
@@ -34,7 +37,7 @@ test('keeps the chart positions, reduces motion and moves the page title to the 
   await expect(page.getByRole('navigation')).not.toContainText('Testering')
 })
 
-test('fits all twelve palaces at 320px and follows natal phase independently of desktop theme', async ({
+test('fits twelve coloured palaces at 320px and keeps their palette across desktop themes', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 760 })
@@ -46,13 +49,20 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
   await page.getByLabel('Giới tính').selectOption('MALE')
   await page.getByRole('button', { name: 'Lập lá số', exact: true }).click()
   const area = page.getByRole('region', { name: 'Lá số 12 cung' })
-  await expect(area.locator('.chart-ornament')).toHaveAttribute('data-natal-phase', 'earth')
   await expect(area.locator('.chart-center h2')).toHaveText('Lá số Tử Vi')
   await expect(area.locator('.chart-center')).toContainText('Nguyễn Thảo')
   await expect(area.locator('.chart-center')).toContainText('Chủ mệnh')
   await expect(area.locator('.chart-center')).toContainText('Chủ thân')
   await expect(area.locator('.chart-center')).toContainText('Lai nhân cung')
-  await expect(area.locator('.chart-scenery')).not.toHaveCSS('background-image', 'none')
+  const center = area.locator('.chart-center')
+  await expect(center).toHaveCSS('background-image', 'none')
+  await expect(center.locator('dd').last()).toHaveCSS('color', 'rgb(139, 41, 41)')
+  expect(
+    await center.evaluate(
+      (node) =>
+        node.getBoundingClientRect().bottom - node.querySelector('dl')!.getBoundingClientRect().bottom,
+    ),
+  ).toBeGreaterThanOrEqual(16)
   const palette = await area.locator('.branch-cell').evaluateAll((cells) => {
     function luminance(color: string) {
       const channels = color.match(/\d+/g)!.map((channel) => {
@@ -63,7 +73,9 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
     }
     return cells.map((cell) => {
       const background = getComputedStyle(cell).backgroundColor
-      const contrast = [...cell.querySelectorAll('[data-phase]')].map((star) => {
+      const contrast = [
+        ...cell.querySelectorAll('[data-phase], [data-dignity], .palace-heading strong, .palace-footer > *'),
+      ].map((star) => {
         const ink = luminance(getComputedStyle(star).color)
         const paper = luminance(background)
         return (Math.max(ink, paper) + 0.05) / (Math.min(ink, paper) + 0.05)
@@ -100,7 +112,11 @@ test('fits all twelve palaces at 320px and follows natal phase independently of 
   }
   await page.getByRole('button', { name: 'Giao diện' }).click()
   await page.getByRole('button', { name: 'Thủy', exact: true }).click()
-  await expect(area.locator('.chart-ornament')).toHaveAttribute('data-natal-phase', 'earth')
+  expect(
+    await area
+      .locator('.branch-cell')
+      .evaluateAll((cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor)),
+  ).toEqual(palette.map((cell) => cell.background))
   const modeToggle = page.getByRole('button', { name: 'Dark mode' })
   await expect(modeToggle).toHaveAttribute('aria-pressed', 'false')
   await modeToggle.press('Space')

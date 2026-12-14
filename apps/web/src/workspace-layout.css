@@ -164,126 +164,146 @@ main {
   container-type: inline-size;
 }
 .chart-ornament {
-  min-width: 0;
-  --chart-base: #f7f3e8;
-  --chart-trim: #c1a979;
-  --chart-ink: #28322c;
-  --chart-red: #81272a;
-  --paper-texture: linear-gradient(146deg, #fff9, #fff1);
+  --metal-frame-width: clamp(5px, 1.1cqi, 10px);
+  --chart-grid: #cdd0d3;
+  --chart-ink: #27302d;
+  --chart-red: #8b2929;
+  --dignity-mieu: #a0202c;
+  --dignity-vuong: #76400d;
+  --dignity-dac: #095734;
+  --dignity-binh: #284e78;
+  --dignity-ham: #41434a;
   --star-major: #8a2730;
   --star-auxiliary: #293e6c;
   --star-luc-cat: #76521c;
   --star-loc-ton: #175236;
   --star-thai-tue: #8c3b2d;
   --star-tu-hoa: #613871;
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  padding: var(--metal-frame-width);
+  border-radius: 5px;
   color: var(--chart-ink);
-  background: var(--chart-trim);
+  background: linear-gradient(135deg, #866022, #dbaa52 18%, #f4d58b 27%, #ad7a29 48%, #d9ac51 76%, #8d6224);
 }
-[data-natal-phase='wood'] {
-  --chart-base: #e5f0e2;
-  --chart-trim: #88a589;
+.chart-metal-frame {
+  position: absolute;
+  inset: 0;
+  padding: var(--metal-frame-width);
+  border-radius: inherit;
+  pointer-events: none;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
 }
-[data-natal-phase='fire'] {
-  --chart-base: #faeadf;
-  --chart-trim: #bc7661;
+@supports (offset-path: inset(4px round 3px)) {
+  .chart-metal-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: clamp(24px, 7cqi, 72px);
+    height: var(--metal-frame-width);
+    border-radius: 50%;
+    background: radial-gradient(ellipse, #fffcec 5%, #ffefaf 32%, transparent 72%);
+    offset-path: inset(calc(var(--metal-frame-width) / 2) round 4px);
+    animation: chart-frame-lap 9s linear infinite;
+  }
 }
-[data-natal-phase='earth'] {
-  --chart-base: #f2ead4;
-  --chart-trim: #ac8659;
+@keyframes chart-frame-lap {
+  to {
+    offset-distance: 100%;
+  }
 }
-[data-natal-phase='metal'] {
-  --chart-base: #edf0f0;
-  --chart-trim: #8e999c;
-}
-[data-natal-phase='water'] {
-  --chart-base: #e1edf5;
-  --chart-trim: #7e9eaf;
+@media (prefers-reduced-motion: reduce), print {
+  .chart-metal-frame {
+    display: none;
+  }
 }
 .chart-sheet {
-  background: var(--paper-texture), var(--chart-base);
-  padding: clamp(5px, 1.25cqi, 13px);
-  box-shadow: none;
+  position: relative;
+  padding: clamp(6px, 0.9cqi, 10px);
+  background: #fffdfa;
 }
 .branch-chart {
-  background-color: color-mix(in srgb, var(--chart-trim) 79%, #692924);
-  border-color: var(--chart-trim);
+  background: var(--chart-grid);
+  border-color: var(--chart-grid);
 }
 .branch-cell {
   padding: clamp(4px, 1cqi, 11px);
   min-height: clamp(66px, 14cqi, 146px);
-  background: linear-gradient(var(--branch-rule), var(--branch-rule)) top / 100% 2px no-repeat
-    var(--branch-paper);
+  background: var(--branch-paper);
   color: var(--chart-ink);
 }
 [data-element='wood'] {
-  --branch-paper: #dceedd;
-  --branch-rule: #4d805e;
+  --branch-paper: #aee5bb;
+  --branch-swatch-edge: #36784e;
 }
 [data-element='fire'] {
-  --branch-paper: #f8e1da;
-  --branch-rule: #af6252;
+  --branch-paper: #ffc1b4;
+  --branch-swatch-edge: #a14540;
 }
 [data-element='water'] {
-  --branch-paper: #dbeaf7;
-  --branch-rule: #547e9f;
+  --branch-paper: #add9fc;
+  --branch-swatch-edge: #3a719d;
 }
 [data-element='metal'] {
-  --branch-paper: #ebedf0;
-  --branch-rule: #7e8792;
+  --branch-paper: #ced8e4;
+  --branch-swatch-edge: #596779;
 }
 [data-element='earth'] {
-  --branch-paper: #f6e9cb;
-  --branch-rule: #9e7938;
+  --branch-paper: #f9d889;
+  --branch-swatch-edge: #875e21;
 }
 .branch-swatch {
   background: var(--branch-paper);
-  border: 1px solid var(--branch-rule);
-}
-.chart-corner {
-  width: clamp(46px, 7cqi, 82px);
-  height: clamp(46px, 7cqi, 82px);
+  border: 1px solid var(--branch-swatch-edge);
 }
 .chart-center {
+  position: relative;
+  isolation: isolate;
   align-items: stretch;
-  background: #fffefd;
-  color: #7f262a;
-  padding: clamp(7px, 1.65cqi, 16px);
-}
-.chart-center::before {
-  inset: 2px;
-  border: 3px double #a8423a;
+  padding: clamp(8px, 1.65cqi, 20px);
+  padding-block-end: clamp(16px, 3cqi, 36px);
+  color: var(--chart-red);
+  background: #fffdfa;
 }
 .chart-inscription {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 2px;
-  gap: clamp(4px, 1.1cqi, 13px);
-}
-.chart-inscription-header {
-  margin-bottom: 0;
+  width: min(100%, 33em);
+  margin: auto;
+  gap: clamp(5px, 1.5cqi, 17px);
 }
 .chart-inscription h2 {
   margin: 0;
   font:
     700 clamp(19px, 4.4cqi, 47px)/1.18 'Dancing Script',
     var(--display-font);
+  color: #79342d;
+  text-align: center;
 }
 .chart-center dl {
-  margin-block: auto;
   font-size: clamp(8.8px, 1.6cqi, 13px);
   line-height: 1.42;
 }
 .chart-center dl div {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.4fr);
+  align-items: baseline;
+  gap: 0.45em;
   padding: clamp(1px, 0.48cqi, 4px) 4px;
+  border-top: 1px solid #dfd9d6;
 }
 .chart-center dt,
 .chart-center dd {
   color: inherit;
-  overflow-wrap: normal;
-}
-.chart-center dd {
   overflow-wrap: anywhere;
+}
+.chart-center .natal-element {
+  background: #f6eeec;
 }
 .palace-heading {
   align-items: start;
@@ -323,11 +343,14 @@ main {
   font-size: inherit;
 }
 .animal-name {
-  height: clamp(15px, 2.6cqi, 25px);
+  display: grid;
+  height: clamp(16px, 3.2cqi, 31px);
+  place-items: center;
+  margin-block: 3px;
   color: var(--chart-ink);
 }
 .zodiac-icon {
-  width: clamp(15px, 2.6cqi, 25px);
+  width: clamp(16px, 3.2cqi, 31px);
 }
 .border-label span {
   font-size: clamp(7px, 1.25cqi, 9px);

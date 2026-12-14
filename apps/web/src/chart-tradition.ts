@@ -32,15 +32,6 @@ export function chartMasters(chart: NatalChart, yearStem: number, yearBranch: nu
   }
 }
 
-export const phaseFromNapAm = (napAm?: string) =>
-  ({
-    Mộc: 'wood',
-    Hỏa: 'fire',
-    Thổ: 'earth',
-    Kim: 'metal',
-    Thủy: 'water',
-  })[napAm?.trim().split(/\s+/).at(-1) ?? '']
-
 export function starPhase(name: string) {
   return (phases as Record<string, string>)[normalizeName(name).replaceAll(' ', '-')]
 }
