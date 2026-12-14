@@ -93,6 +93,11 @@
   max-width: 100%;
 }
 
+.chart-ornament {
+  --trine-ink: #128442;
+  --opposition-ink: #dc2626;
+}
+
 .chart-aspects {
   position: absolute;
   inset: 0;
@@ -105,12 +110,15 @@
 .chart-aspects polygon,
 .chart-aspects line {
   fill: none;
-  stroke: #aeb4ba;
-  stroke-width: 1;
+  stroke-width: 1.25;
   vector-effect: non-scaling-stroke;
 }
 
+.chart-aspects polygon {
+  stroke: var(--trine-ink);
+}
 .chart-aspects line {
+  stroke: var(--opposition-ink);
   stroke-dasharray: 5 4;
 }
 @media print {
@@ -119,10 +127,11 @@
   }
 }
 .branch-cell[data-aspect] {
-  outline: 1px solid #7a838b;
+  outline: 1px solid var(--trine-ink);
   outline-offset: -2px;
 }
 .branch-cell[data-aspect='opposite'] {
+  outline-color: var(--opposition-ink);
   outline-style: dashed;
 }
 

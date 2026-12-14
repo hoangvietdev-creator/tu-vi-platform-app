@@ -105,8 +105,9 @@ export function ChartLegend() {
         <div>
           <dt>Tam Phương Tứ Chính</dt>
           <dd>
-            Rê chuột, chạm hoặc đặt tiêu điểm vào một cung. Nét đứt nối cung xung chiếu. Nét liền nối ba cung
-            tam hợp. Vô Chính Diệu mượn các chính tinh hiện có ở cung đối diện với 70% điểm độ sáng.
+            Rê chuột, chạm hoặc đặt tiêu điểm vào một cung. Nét đỏ đứt nối cung xung chiếu. Tam giác xanh lá
+            nối ba cung tam hợp. Vô Chính Diệu mượn các chính tinh hiện có ở cung đối diện với 70% điểm độ
+            sáng.
           </dd>
         </div>
         <div>
