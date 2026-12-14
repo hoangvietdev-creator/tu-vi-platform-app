@@ -180,6 +180,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/charts/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["natalOptimizationMetadata"];
+        put?: never;
+        post: operations["optimizeNatalCharts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/charts/score": {
         parameters: {
             query?: never;
@@ -441,6 +457,7 @@ export interface components {
             palaces: string[];
             stars: string[];
             lifeStages: string[];
+            lifeStageStarts: number[];
             searchScope: string;
             /** @description For each major star, the branches for Tử Vi at indexes 0–11. */
             majorLayouts?: {
@@ -547,6 +564,146 @@ export interface components {
             after?: components["schemas"]["NatalCursor"] | null;
             /** @default 25 */
             limit: number;
+        };
+        OptimizationMetadata: {
+            modelVersion: string;
+            maxDays: number;
+            maxConfigs: number;
+            objectives: {
+                id: string;
+                name: string;
+                category: string;
+                palaces: components["schemas"]["OptimizationMapping"];
+            }[];
+        };
+        /** @description Keys are palace indexes 0–11. Weights are normalized within each objective. */
+        OptimizationMapping: {
+            [key: string]: number;
+        };
+        OptimizationQuery: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            through: string;
+            hourBranch: number | null;
+            /** @enum {unknown} */
+            gender: "MALE" | "FEMALE" | null;
+            leapPolicy: components["schemas"]["LeapPolicy"];
+            includeBone: boolean;
+            /** @description Optional hard Cân Xương filter, in chỉ. */
+            weight: {
+                min?: number | null;
+                max?: number | null;
+                accepted?: number[];
+            } | null;
+            criteria: {
+                condition: components["schemas"]["ChartCondition"];
+                required: boolean;
+                weight: number;
+            }[];
+            configs: components["schemas"]["OptimizationConfig"][];
+        };
+        OptimizationConfig: {
+            name: string;
+            palaces: {
+                index: number;
+                /** @enum {unknown} */
+                priority: "CRITICAL" | "PRIMARY" | "SECONDARY" | "NORMAL" | "CONSTRAINT_ONLY" | "IGNORE";
+                weight: number;
+                minimum: number;
+            }[];
+            objectives: {
+                id: string;
+                weight: number;
+                palaces: components["schemas"]["OptimizationMapping"];
+            }[];
+            /** @description Ordered relaxation. Fixed targets and hard constraints remain unchanged. Use p0–p11 for palaces and o0 onward for objective indexes. */
+            targets: {
+                /**
+                 * @example final
+                 * @example overall
+                 * @example selected
+                 * @example balance
+                 * @example bone
+                 * @example p0
+                 * @example o0
+                 */
+                metric: string;
+                start: number;
+                minimum: number;
+                fixed: boolean;
+            }[];
+            /** @enum {unknown} */
+            ranking: "WEIGHTED" | "SELECTED" | "BALANCED" | "MAX_MIN" | "LEXICOGRAPHIC" | "PARETO" | "HYBRID";
+            coefficients: {
+                selected: number;
+                overall: number;
+                minimum: number;
+                balance: number;
+                objective: number;
+                bone: number;
+                criteria: number;
+            };
+        };
+        OptimizationResult: {
+            searchId: string;
+            modelVersion: string;
+            ruleVersion: string;
+            policyVersion: string;
+            boneVersion: string;
+            leapPolicy: components["schemas"]["LeapPolicy"];
+            surveyed: number;
+            valid: number;
+            excludedLeapDays: number;
+            excludedWeight: number;
+            conditionMisses: number[];
+            candidates: components["schemas"]["OptimizationCandidate"][];
+            rankings: {
+                name: string;
+                bestBeforeTargets: number | null;
+                minimumMisses: number[];
+                targetMisses: number[];
+                candidates: components["schemas"]["OptimizationRank"][];
+            }[];
+        };
+        OptimizationCandidate: {
+            id: string;
+            day: components["schemas"]["CalendarDay"];
+            hourBranch: number;
+            gender: components["schemas"]["Gender"];
+            intervals: components["schemas"]["BirthInterval"][];
+            menh: number;
+            than: number;
+            bureau: string;
+            /** @enum {unknown} */
+            direction: -1 | 1;
+            majors: string[][];
+            palaces: number[];
+            weight: number | null;
+            matched: number[];
+            structure: string;
+            structureWithBody: string;
+            fullChart: string;
+        };
+        OptimizationRank: {
+            id: string;
+            relaxationStep: number;
+            pareto: boolean;
+            scores: {
+                overall: number;
+                selected: number;
+                objective: number | null;
+                objectives: number[];
+                minimum: number;
+                minimumSelected: number;
+                balance: number;
+                criteria: number | null;
+                bone: number | null;
+                weighted: number;
+                balanced: number;
+                hybrid: number;
+                finalScore: number;
+            };
         };
         NatalCursor: {
             /** Format: date */
@@ -970,6 +1127,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NatalPage"];
+                };
+            };
+            400: components["responses"]["InvalidInput"];
+            /** @description Both bounded search slots are busy */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    natalOptimizationMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versioned experimental research presets and request limits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizationMetadata"];
+                };
+            };
+        };
+    };
+    optimizeNatalCharts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OptimizationQuery"];
+            };
+        };
+        responses: {
+            /** @description Complete enumeration of the bounded scope, with each configuration ranked independently */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptimizationResult"];
                 };
             };
             400: components["responses"]["InvalidInput"];

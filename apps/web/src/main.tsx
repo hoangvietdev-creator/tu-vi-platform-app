@@ -16,6 +16,8 @@ import { CandidatesScreen } from './Candidates'
 import { FortuneScreen } from './Fortune'
 import { BaziScreen, BoneWeightScreen } from './Calculations'
 import { ChartSearchScreen, ScoringScreen } from './NatalAnalysisScreens'
+import { OptimizationScreen, OptimizedChartScreen, SearchModeLinks } from './OptimizationScreen'
+import { optimizationPath } from './optimization'
 import { ChatScreen } from './Chat'
 import { AdminScreen } from './Platform'
 import { AnnualStarsScreen, LiuYaoScreen, ResearchScreen } from './Research'
@@ -203,6 +205,8 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
   const routeTitle =
     navigation.flatMap((group) => group.pages).find((page) => page.url === pathname)?.label ??
     ({
+      [optimizationPath]: 'Tìm lá số tối ưu',
+      [optimizationPath + '/la-so']: 'Lá số ứng viên',
       '/tai-khoan': 'Tài khoản',
       '/xuat-du-lieu': 'In PDF',
       '/quan-tri': 'Quản trị',
@@ -363,7 +367,18 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
         <main>
           <Routes>
             <Route path="/" element={<LookupRoute />} />
-            <Route path="/truy-xuat-la-so" element={<ChartSearchScreen />} />
+            <Route
+              path="/truy-xuat-la-so"
+              element={
+                <>
+                  <SearchModeLinks />
+                  <ChartSearchScreen />
+                </>
+              }
+            />
+            <Route path={optimizationPath} element={<OptimizationScreen />}>
+              <Route path="la-so" element={<OptimizedChartScreen />} />
+            </Route>
             <Route path="/van-han" element={<FortuneScreen />} />
             <Route path="/bat-tu" element={<BaziScreen />} />
             <Route path="/can-xuong" element={<BoneWeightScreen />} />
@@ -398,6 +413,19 @@ function WorkspaceShell({ locale, setLocale }: { locale: Language; setLocale: (l
             />
           </Routes>
         </main>
+        <footer className="site-footer">
+          <div className="site-footer-content">
+            <div className="site-footer-identity">
+              <Compass size={18} />
+              <strong>TuVi Engine 5.0</strong>
+              <span>UTC+07:00</span>
+            </div>
+            <nav aria-label={t('Liên kết cuối trang')}>
+              <NavLink to="/truy-xuat-la-so">{t('Truy xuất')}</NavLink>
+              <NavLink to="/nguon">{t('Nguồn tham khảo')}</NavLink>
+            </nav>
+          </div>
+        </footer>
       </div>
     </div>
   )

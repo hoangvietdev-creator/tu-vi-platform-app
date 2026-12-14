@@ -197,6 +197,32 @@ paths:
           $ref: '#/components/responses/InvalidInput'
         '429':
           description: Both bounded search slots are busy
+  /api/v1/charts/optimize:
+    get:
+      operationId: natalOptimizationMetadata
+      responses:
+        '200':
+          description: Versioned experimental research presets and request limits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OptimizationMetadata' }
+    post:
+      operationId: optimizeNatalCharts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OptimizationQuery' }
+      responses:
+        '200':
+          description: Complete enumeration of the bounded scope, with each configuration ranked independently
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OptimizationResult' }
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '429':
+          description: Both bounded search slots are busy
   /api/v1/charts/score:
     post:
       operationId: scoreNatalChart
@@ -585,13 +611,14 @@ components:
               name: { type: string }
     NatalRules:
       type: object
-      required: [version, sources, palaces, stars, lifeStages, searchScope]
+      required: [version, sources, palaces, stars, lifeStages, lifeStageStarts, searchScope]
       properties:
         version: { type: string }
         sources: { type: array, items: { type: string } }
         palaces: { type: array, items: { type: string } }
         stars: { type: array, items: { type: string } }
         lifeStages: { type: array, items: { type: string } }
+        lifeStageStarts: { type: array, items: { type: integer, minimum: 0, maximum: 11 } }
         searchScope: { type: string }
         majorLayouts:
           type: object
@@ -733,6 +760,179 @@ components:
             - $ref: '#/components/schemas/NatalCursor'
             - type: 'null'
         limit: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    OptimizationMetadata:
+      type: object
+      required: [modelVersion, maxDays, maxConfigs, objectives]
+      properties:
+        modelVersion: { type: string }
+        maxDays: { type: integer }
+        maxConfigs: { type: integer }
+        objectives:
+          type: array
+          items:
+            type: object
+            required: [id, name, category, palaces]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              category: { type: string }
+              palaces: { $ref: '#/components/schemas/OptimizationMapping' }
+    OptimizationMapping:
+      type: object
+      description: Keys are palace indexes 0–11. Weights are normalized within each objective.
+      additionalProperties: { type: integer, minimum: 0, maximum: 100 }
+    OptimizationQuery:
+      type: object
+      required: [from, through, hourBranch, gender, leapPolicy, includeBone, weight, criteria, configs]
+      properties:
+        from: { type: string, format: date }
+        through: { type: string, format: date }
+        hourBranch: { type: [integer, 'null'], minimum: 0, maximum: 11 }
+        gender: { enum: [MALE, FEMALE, null] }
+        leapPolicy: { $ref: '#/components/schemas/LeapPolicy' }
+        includeBone: { type: boolean }
+        weight:
+          type: [object, 'null']
+          description: Optional hard Cân Xương filter, in chỉ.
+          properties:
+            min: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+            max: { type: [integer, 'null'], minimum: 1, maximum: 99 }
+            accepted: { type: array, items: { type: integer, minimum: 1, maximum: 99 } }
+        criteria:
+          type: array
+          maxItems: 128
+          items:
+            type: object
+            required: [condition, required, weight]
+            properties:
+              condition: { $ref: '#/components/schemas/ChartCondition' }
+              required: { type: boolean }
+              weight: { type: integer, minimum: 0, maximum: 100 }
+        configs:
+          type: array
+          minItems: 1
+          maxItems: 4
+          items: { $ref: '#/components/schemas/OptimizationConfig' }
+    OptimizationConfig:
+      type: object
+      required: [name, palaces, objectives, targets, ranking, coefficients]
+      properties:
+        name: { type: string, maxLength: 60 }
+        palaces:
+          type: array
+          minItems: 1
+          maxItems: 12
+          items:
+            type: object
+            required: [index, priority, weight, minimum]
+            properties:
+              index: { type: integer, minimum: 0, maximum: 11 }
+              priority: { enum: [CRITICAL, PRIMARY, SECONDARY, NORMAL, CONSTRAINT_ONLY, IGNORE] }
+              weight: { type: integer, minimum: 0, maximum: 100 }
+              minimum: { type: number, minimum: 0, maximum: 10 }
+        objectives:
+          type: array
+          items:
+            type: object
+            required: [id, weight, palaces]
+            properties:
+              id: { type: string }
+              weight: { type: integer, minimum: 0, maximum: 100 }
+              palaces: { $ref: '#/components/schemas/OptimizationMapping' }
+        targets:
+          type: array
+          description: Ordered relaxation. Fixed targets and hard constraints remain unchanged. Use p0–p11 for palaces and o0 onward for objective indexes.
+          items:
+            type: object
+            required: [metric, start, minimum, fixed]
+            properties:
+              metric: { type: string, examples: [final, overall, selected, balance, bone, p0, o0] }
+              start: { type: number, minimum: 0, maximum: 10 }
+              minimum: { type: number, minimum: 0, maximum: 10 }
+              fixed: { type: boolean }
+        ranking: { enum: [WEIGHTED, SELECTED, BALANCED, MAX_MIN, LEXICOGRAPHIC, PARETO, HYBRID] }
+        coefficients:
+          type: object
+          required: [selected, overall, minimum, balance, objective, bone, criteria]
+          properties:
+            selected: { type: integer, minimum: 0, maximum: 100 }
+            overall: { type: integer, minimum: 0, maximum: 100 }
+            minimum: { type: integer, minimum: 0, maximum: 100 }
+            balance: { type: integer, minimum: 0, maximum: 100 }
+            objective: { type: integer, minimum: 0, maximum: 100 }
+            bone: { type: integer, minimum: 0, maximum: 100 }
+            criteria: { type: integer, minimum: 0, maximum: 100 }
+    OptimizationResult:
+      type: object
+      required: [searchId, modelVersion, ruleVersion, policyVersion, boneVersion, leapPolicy, surveyed, valid, excludedLeapDays, excludedWeight, conditionMisses, candidates, rankings]
+      properties:
+        searchId: { type: string }
+        modelVersion: { type: string }
+        ruleVersion: { type: string }
+        policyVersion: { type: string }
+        boneVersion: { type: string }
+        leapPolicy: { $ref: '#/components/schemas/LeapPolicy' }
+        surveyed: { type: integer }
+        valid: { type: integer }
+        excludedLeapDays: { type: integer }
+        excludedWeight: { type: integer }
+        conditionMisses: { type: array, items: { type: integer } }
+        candidates: { type: array, items: { $ref: '#/components/schemas/OptimizationCandidate' } }
+        rankings:
+          type: array
+          items:
+            type: object
+            required: [name, bestBeforeTargets, minimumMisses, targetMisses, candidates]
+            properties:
+              name: { type: string }
+              bestBeforeTargets: { type: [number, 'null'] }
+              minimumMisses: { type: array, items: { type: integer } }
+              targetMisses: { type: array, items: { type: integer } }
+              candidates: { type: array, items: { $ref: '#/components/schemas/OptimizationRank' } }
+    OptimizationCandidate:
+      type: object
+      required: [id, day, hourBranch, gender, intervals, menh, than, bureau, direction, majors, palaces, weight, matched, structure, structureWithBody, fullChart]
+      properties:
+        id: { type: string }
+        day: { $ref: '#/components/schemas/CalendarDay' }
+        hourBranch: { type: integer }
+        gender: { $ref: '#/components/schemas/Gender' }
+        intervals: { type: array, items: { $ref: '#/components/schemas/BirthInterval' } }
+        menh: { type: integer }
+        than: { type: integer }
+        bureau: { type: string }
+        direction: { enum: [-1, 1] }
+        majors: { type: array, items: { type: array, items: { type: string } } }
+        palaces: { type: array, items: { type: number } }
+        weight: { type: [integer, 'null'] }
+        matched: { type: array, items: { type: integer } }
+        structure: { type: string }
+        structureWithBody: { type: string }
+        fullChart: { type: string }
+    OptimizationRank:
+      type: object
+      required: [id, scores, relaxationStep, pareto]
+      properties:
+        id: { type: string }
+        relaxationStep: { type: integer }
+        pareto: { type: boolean }
+        scores:
+          type: object
+          required: [overall, selected, objective, objectives, minimum, minimumSelected, balance, criteria, bone, weighted, balanced, hybrid, finalScore]
+          properties:
+            overall: { type: number }
+            selected: { type: number }
+            objective: { type: [number, 'null'] }
+            objectives: { type: array, items: { type: number } }
+            minimum: { type: number }
+            minimumSelected: { type: number }
+            balance: { type: number }
+            criteria: { type: [number, 'null'] }
+            bone: { type: [number, 'null'] }
+            weighted: { type: number }
+            balanced: { type: number }
+            hybrid: { type: number }
+            finalScore: { type: number }
     NatalCursor:
       type: object
       required: [date, hourBranch, gender]

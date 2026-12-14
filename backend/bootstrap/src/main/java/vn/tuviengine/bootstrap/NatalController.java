@@ -1,6 +1,8 @@
 package vn.tuviengine.bootstrap;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -16,6 +18,8 @@ import vn.tuviengine.calendar.VietnameseCalendar;
 import vn.tuviengine.natal.FortuneEngine;
 import vn.tuviengine.natal.NatalAnalysis;
 import vn.tuviengine.natal.NatalEngine;
+import vn.tuviengine.natal.NatalObjectives;
+import vn.tuviengine.natal.NatalOptimization;
 
 import java.io.IOException;
 import java.time.LocalDate;
@@ -29,6 +33,7 @@ class NatalController {
     private final VietnameseCalendar calendar;
     private final NatalEngine engine;
     private final NatalAnalysis analysis;
+    private final NatalOptimization optimization;
     private final ObjectMapper mapper;
     private final Semaphore searchSlots = new Semaphore(2);
 
@@ -37,6 +42,7 @@ class NatalController {
         this.mapper = mapper;
         this.engine = new NatalEngine(calendar);
         this.analysis = new NatalAnalysis(calendar, engine);
+        this.optimization = new NatalOptimization(calendar, engine);
     }
 
     @GetMapping("/rules")
@@ -47,9 +53,44 @@ class NatalController {
                 NatalEngine.PALACE_NAMES,
                 NatalEngine.starNames(),
                 NatalEngine.lifeStages(),
+                NatalEngine.lifeStageStarts(),
                 NatalAnalysis.SEARCH_SCOPE,
                 NatalEngine.majorLayouts(),
                 NatalEngine.majorDignities());
+    }
+
+    @GetMapping("/optimize")
+    OptimizationMetadata optimizationMetadata() {
+        return new OptimizationMetadata(
+                NatalOptimization.MODEL,
+                NatalOptimization.MAX_DAYS,
+                NatalOptimization.MAX_CONFIGS,
+                NatalObjectives.PRESETS);
+    }
+
+    @PostMapping("/optimize")
+    ResponseEntity<NatalOptimization.Result> optimize(@RequestBody NatalOptimization.Query input)
+            throws JsonProcessingException {
+        if (!searchSlots.tryAcquire()) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS, "Đang có truy xuất khác. Vui lòng thử lại.");
+        }
+        try {
+            var queryBytes =
+                    mapper.writer(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                            .writeValueAsBytes(input);
+            String searchId =
+                    NatalOptimization.MODEL
+                            + "/"
+                            + NatalEngine.VERSION
+                            + "/"
+                            + VietnameseCalendar.POLICY
+                            + "/"
+                            + NatalOptimization.fingerprint(queryBytes);
+            return noStore(optimization.search(input, searchId));
+        } finally {
+            searchSlots.release();
+        }
     }
 
     @PostMapping("/natal")
@@ -216,7 +257,14 @@ class NatalController {
             List<String> palaces,
             List<String> stars,
             List<String> lifeStages,
+            List<Integer> lifeStageStarts,
             String searchScope,
             java.util.Map<String, List<Integer>> majorLayouts,
             java.util.Map<String, String> majorDignities) {}
+
+    record OptimizationMetadata(
+            String modelVersion,
+            int maxDays,
+            int maxConfigs,
+            List<NatalObjectives.Objective> objectives) {}
 }

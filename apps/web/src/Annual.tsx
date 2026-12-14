@@ -361,6 +361,11 @@ export function ReferenceTables() {
           chỉ lấy trung bình các cung có điểm. Cung Vô Chính Diệu dùng 70% điểm của sao xung chiếu. Điểm tùy
           chỉnh dùng trọng số đã chọn.
         </p>
+        <p>
+          Truy xuất tối ưu chấm cả 12 cung theo thang độ sáng này. Vô Chính Diệu mượn chính tinh xung chiếu
+          với hệ số 70%. Cung thiếu dữ liệu độ sáng nhận 0 điểm trong mô hình thử nghiệm. Các mục tiêu dùng
+          bình quân gia quyền theo cung. Độ cân bằng lấy 10 trừ chênh lệch giữa cung cao nhất và thấp nhất.
+        </p>
       </section>
       <section className="panel search-panel search-results silk-panel">
         <h2>Niên vận &amp; tuổi làm nhà</h2>

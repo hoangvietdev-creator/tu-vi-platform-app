@@ -258,6 +258,15 @@ export function SheetSearchEditor({
   const selectedStage = cycle
     ? compileCycle(cycle, rules.lifeStages, branch)
     : selected.find(({ condition }) => condition.kind === 'LIFE_STAGE')?.condition.value
+  function directionsFor(at: number, stage: string) {
+    const index = rules.lifeStages.indexOf(stage)
+    return ([1, -1] as const).filter((direction) =>
+      rules.lifeStageStarts.includes(mod(at - index * direction)),
+    )
+  }
+  const possibleDirections = cycle ? directionsFor(cycle.branch, cycle.start) : []
+  const possibleStages = rules.lifeStages.filter((stage) => directionsFor(branch, stage).length > 0)
+  const stageValue = selectedStage ?? ''
   const boundary = branch - (branch % 2)
   const currentMarks = fixedPairs.get(boundary) ?? []
 
@@ -576,17 +585,17 @@ export function SheetSearchEditor({
                 <label>
                   Vòng Trường Sinh{' '}
                   <select
-                    value={selectedStage ?? ''}
-                    onChange={(event) =>
-                      setRing(
-                        event.target.value
-                          ? { branch, start: event.target.value, direction: cycle?.direction ?? 1 }
-                          : null,
-                      )
-                    }
+                    value={possibleStages.includes(stageValue) ? stageValue : ''}
+                    onChange={(event) => {
+                      const start = event.target.value
+                      const directions = directionsFor(branch, start)
+                      const preferred = cycle?.direction ?? 1
+                      const direction = directions.includes(preferred) ? preferred : directions[0]
+                      setRing(start && direction ? { branch, start, direction } : null)
+                    }}
                   >
                     <option value="">Bất kỳ</option>
-                    {rules.lifeStages.map((name) => (
+                    {possibleStages.map((name) => (
                       <option key={name}>{name}</option>
                     ))}
                   </select>
@@ -600,8 +609,9 @@ export function SheetSearchEditor({
                       cycle && setRing({ ...cycle, direction: event.target.value === '1' ? 1 : -1 })
                     }
                   >
-                    <option value={1}>Thuận</option>
-                    <option value={-1}>Nghịch</option>
+                    {possibleDirections.map((direction) => (
+                      <option key={direction} value={direction}>{direction === 1 ? 'Thuận' : 'Nghịch'}</option>
+                    ))}
                   </select>
                 </label>
               </>

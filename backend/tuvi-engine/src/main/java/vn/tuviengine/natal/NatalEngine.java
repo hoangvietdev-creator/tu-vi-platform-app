@@ -158,6 +158,10 @@ public final class NatalEngine {
         return List.of(LIFE_STAGES);
     }
 
+    public static List<Integer> lifeStageStarts() {
+        return java.util.Arrays.stream(LIFE_STAGE_START).distinct().sorted().boxed().toList();
+    }
+
     static boolean hasLifeStage(String name) {
         return name != null && lifeStages().contains(name);
     }

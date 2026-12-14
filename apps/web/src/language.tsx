@@ -28,6 +28,7 @@ const labels: Record<string, [string, string, string]> = {
   'Tuổi làm nhà': ['建房择年', '建房擇年', '建築年の選定'],
   'Danh mục tinh diệu': ['星曜词典', '星曜辭典', '星曜一覧'],
   'Nguồn tham khảo': ['参考资料', '參考資料', '参考資料'],
+  'Liên kết cuối trang': ['页脚链接', '頁尾連結', 'フッターリンク'],
   'In PDF': ['打印 PDF', '列印 PDF', 'PDF を印刷'],
   'Tài khoản': ['账号', '帳號', 'アカウント'],
   'Đăng nhập': ['登录', '登入', 'ログイン'],

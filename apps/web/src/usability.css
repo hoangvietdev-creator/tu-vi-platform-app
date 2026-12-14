@@ -35,23 +35,70 @@
 }
 
 .reference-layout {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .reference-layout > .reference-intro {
-  grid-column: 1 / -1;
   display: grid;
+  max-width: none;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
   gap: 0.75rem 2rem;
 }
 
-.reference-layout > section:not(.reference-intro) {
-  align-self: start;
+.reference-layout > section {
+  width: 100%;
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+.reference-layout .weight-reference-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }
 
 .reference-intro h2 {
   margin-block: 0 0.7rem;
+}
+
+.site-footer {
+  border-block-start: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.site-footer-content {
+  max-width: 1300px;
+  margin-inline: auto;
+  padding: 0.9rem clamp(14px, 2.5vw, 34px);
+  font-size: 0.85rem;
+  justify-content: space-between;
+}
+
+.site-footer-content,
+.site-footer-identity,
+.site-footer nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+}
+
+.site-footer-identity span {
+  color: var(--muted);
+}
+
+.site-footer a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.site-footer a:hover {
+  color: var(--accent);
+}
+
+@media print {
+  .site-footer {
+    display: none;
+  }
 }
 
 .chat-surface .chat-thread {
