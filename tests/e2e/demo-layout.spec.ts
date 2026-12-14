@@ -34,7 +34,7 @@ test('keeps the chart positions, reduces motion and moves the page title to the 
   })
   expect(positions).toEqual([5, 6, 7, 8, 4, 9, 3, 10, 2, 1, 0, 11])
   await expect(page.locator('.appearance-bar h1')).toHaveText('Lập lá số')
-  await expect(page.getByRole('navigation')).not.toContainText('Testering')
+  await expect(page.getByRole('navigation').filter({ hasText: 'Testering' })).toHaveCount(0)
 })
 
 test('fits twelve coloured palaces at 320px and keeps their palette across desktop themes', async ({
